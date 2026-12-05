@@ -2,7 +2,7 @@
 
 Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into food crisis (IPC Phase 3+) 3–6 months ahead, using only open data. The forecasts are checked against FEWS NET's own past projections.
 
-> Status: Day 1, ingestion. See [PLAN.md](PLAN.md) for the two-week plan.
+> Status: Day 3, silver pipeline. See [PLAN.md](PLAN.md) for the two-week plan.
 
 ## Layout
 
@@ -13,6 +13,9 @@ notebooks/00_setup.py         catalog, bronze/silver/gold schemas, landing + che
 notebooks/01_connectivity_test.py   can Free Edition reach HAPI? decides the ingestion route
 notebooks/02_ingest_hapi.py   in-Databricks ingestion (only if 01 says reachable)
 notebooks/03_bronze_autoloader.py   Auto Loader: landing -> bronze Delta tables, coverage check
+src/fewsnet_snapshot.py       FEWS NET Data Warehouse snapshot (public API) -> landing/fewsnet/
+pipelines/silver_pipeline.py  Lakeflow Declarative Pipeline: bronze -> silver (admin-1 x period), with data-quality rules
+notebooks/04_silver_checks.py unmatched names, table sizes, label coverage
 landing/                      local raw files (git-ignored)
 ```
 
@@ -27,6 +30,19 @@ landing/                      local raw files (git-ignored)
    - **BLOCKED:** on your laptop, run `$env:HAPI_APP_ID="<id>"` then `python src/ingest_local.py`, and upload `landing/*` to `/Volumes/<catalog>/bronze/landing/`.
 4. Snapshot FEWS NET (public API, 2011 onward): `python src/fewsnet_snapshot.py`, then upload `landing/fewsnet/*.csv` to `/Volumes/<catalog>/bronze/landing/fewsnet/`.
 5. Run `03_bronze_autoloader`. Check the IPC coverage table at the bottom.
+
+## Day 3: silver pipeline
+
+Labels come from FEWS NET's history (2011 onward). HAPI's IPC data only starts in 2021, so it serves as a second check. An admin-1 area counts as **Phase 3+** when at least 20% of its FEWS NET units are classified Phase 3 or worse. Kenya is used from 2016, when FEWS NET switched from old provinces to counties.
+
+1. In the Git folder, pull the latest.
+2. **Jobs & Pipelines → Create → ETL pipeline** (Lakeflow Declarative Pipeline):
+   - Name: `silver_early_warning`, serverless.
+   - Source code: `pipelines/silver_pipeline.py` (add existing file).
+   - Default catalog: your catalog; default schema: `silver`.
+   - Settings → Configuration: add `catalog` = your catalog name.
+3. Click **Start**. The pipeline graph shows each table and its data-quality results.
+4. Run `notebooks/04_silver_checks`. If table 1 lists unmatched FEWS NET names, add them to `NAME_OVERRIDES` in the pipeline file, push, pull, and start the pipeline again.
 
 ## Data and attribution
 

@@ -1,0 +1,212 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # Silver pipeline (Lakeflow Declarative Pipeline)
+# MAGIC Bronze → silver: one row per **admin-1 (COD p-code) × period**, with data-quality expectations.
+# MAGIC
+# MAGIC Run this as a pipeline, not with "Run all". See README → Day 3. Pipeline settings:
+# MAGIC - Default catalog: your catalog (`early_warning` or `workspace`); default schema: `silver`
+# MAGIC - Configuration: `catalog` = same catalog name
+# MAGIC
+# MAGIC | Table | Grain |
+# MAGIC |---|---|
+# MAGIC | `admin1` | COD admin-1 areas (current boundaries) |
+# MAGIC | `fewsnet_units` | FEWS NET unit × scenario × period (cleaned) |
+# MAGIC | `fewsnet_admin1` | admin-1 × scenario × period: share of units in Phase 3+, label |
+# MAGIC | `fewsnet_unmatched` | FEWS NET admin-1 names that didn't match a p-code (should be empty) |
+# MAGIC | `ipc_admin1` | HAPI IPC admin-1 × period × type: population fraction in Phase 3+ |
+# MAGIC | `rainfall_admin1_month` | admin-1 × month: pixel-weighted rainfall and anomaly |
+# MAGIC | `prices_admin1_month` | admin-1 × month: median staple-price changes (log, month-on-month and year-on-year) |
+# MAGIC | `conflict_admin1_month` | admin-1 × month: events and fatalities by type |
+
+# COMMAND ----------
+
+import dlt
+from pyspark.sql import functions as F, Window as W
+
+CATALOG = spark.conf.get("catalog", "early_warning")
+B = f"{CATALOG}.bronze"
+
+# Old Kenyan provinces (FEWS NET used them before the 2016 switch to counties). Dropped: no county mapping.
+KE_OLD_PROVINCES = ["central", "coast", "eastern", "northeastern", "nyanza", "riftvalley", "western", "nairobi"]
+
+# FEWS NET admin-1 name (normalized) -> COD admin-1 name (normalized), used only when the direct match fails.
+# Start empty-ish; add entries when the `fewsnet_unmatched` table lists a name.
+NAME_OVERRIDES = {
+    ("SOM", "banaadir"): "banadir",
+}
+
+def norm(col):
+    """lowercase, strip accents/punctuation/spaces and generic words so names line up across sources."""
+    c = F.lower(F.translate(col, "áàâäãéèêëíìîïóòôöõúùûüçñ'’`-/", "aaaaaeeeeiiiiooooouuuucn"))
+    c = F.regexp_replace(c, r"\b(region|state|county|province)\b", "")
+    return F.regexp_replace(c, r"[^a-z]", "")
+
+# COMMAND ----------
+
+@dlt.table(comment="COD admin-1 areas for the four countries, with a normalized name for matching")
+@dlt.expect_or_fail("has_code", "admin1_code IS NOT NULL")
+def admin1():
+    a = spark.read.table(f"{B}.admin1")
+    # keep the current boundary version (reference_period_end is null)
+    a = a.where(F.col("reference_period_end").isNull())
+    return a.select(
+        F.col("location_code"),
+        F.col("code").alias("admin1_code"),
+        F.col("name").alias("admin1_name"),
+        norm(F.col("name")).alias("admin1_norm"),
+    ).dropDuplicates(["admin1_code"])
+
+# COMMAND ----------
+
+ISO3 = {"SO": "SOM", "ET": "ETH", "KE": "KEN", "SS": "SSD"}
+SCENARIO = {"Current Situation": "current", "Near Term Projection": "near_term", "Medium Term Projection": "medium_term"}
+
+@dlt.table(comment="FEWS NET IPC-compatible classifications, one row per unit × scenario × period")
+@dlt.expect_or_drop("valid_phase", "phase BETWEEN 1 AND 5")
+@dlt.expect_or_drop("has_period", "period_start IS NOT NULL")
+@dlt.expect("period_order", "period_end IS NULL OR period_end >= period_start")
+def fewsnet_units():
+    f = spark.read.table(f"{B}.fewsnet_raw")
+    scen = F.create_map([F.lit(x) for kv in SCENARIO.items() for x in kv])
+    iso = F.create_map([F.lit(x) for kv in ISO3.items() for x in kv])
+    parts = F.split(F.col("geographic_unit_full_name"), ", ")
+    f = (
+        f.where(F.col("unit_type").isin("fsc_admin", "fsc_admin_lhz"))
+        .withColumn("scenario", scen[F.trim("scenario_name")])
+        .where(F.col("scenario").isNotNull())
+        .withColumn("location_code", iso[F.col("country_code")])
+        .withColumn("fewsnet_admin1", F.element_at(parts, -2))
+        .withColumn("fewsnet_admin1_norm", norm(F.col("fewsnet_admin1")))
+        .withColumn("phase", F.col("value").cast("double"))
+        .withColumn("period_start", F.to_date(F.substring("projection_start", 1, 10)))
+        .withColumn("period_end", F.to_date(F.substring("projection_end", 1, 10)))
+        .withColumn("reporting_date", F.to_date(F.substring("reporting_date", 1, 10)))
+        .withColumn("with_assistance", F.coalesce(F.col("is_allowing_for_assistance").cast("boolean"), F.lit(False)))
+        .where(~((F.col("location_code") == "KEN") & F.col("fewsnet_admin1_norm").isin(KE_OLD_PROVINCES)))
+    )
+    # one row per unit/scenario/period: prefer the standard classification over the "allowing for assistance" variant
+    w = W.partitionBy("fnid", "scenario", "period_start").orderBy(F.col("with_assistance").asc(),
+                                                                  F.col("id").cast("long").desc())
+    return (
+        f.withColumn("_rn", F.row_number().over(w)).where("_rn = 1")
+        .select("location_code", "fnid", "geographic_unit_full_name", "fewsnet_admin1", "fewsnet_admin1_norm",
+                "scenario", "period_start", "period_end", "reporting_date", "classification_scale", "phase")
+    )
+
+# COMMAND ----------
+
+def _fewsnet_with_pcode():
+    u = dlt.read("fewsnet_units")
+    a = dlt.read("admin1")
+    ov = spark.createDataFrame([(k[0], k[1], v) for k, v in NAME_OVERRIDES.items()],
+                               "location_code string, fewsnet_admin1_norm string, override_norm string")
+    u = u.join(ov, ["location_code", "fewsnet_admin1_norm"], "left")
+    a = a.withColumnRenamed("location_code", "a_loc")
+    direct = a.select("a_loc", F.col("admin1_norm").alias("d_norm"), F.col("admin1_code").alias("d_code"),
+                      F.col("admin1_name").alias("d_name"))
+    via_ov = a.select("a_loc", F.col("admin1_norm").alias("o_norm"), F.col("admin1_code").alias("o_code"),
+                      F.col("admin1_name").alias("o_name"))
+    u = (u.join(direct, (u.location_code == direct.a_loc) & (u.fewsnet_admin1_norm == direct.d_norm), "left").drop("a_loc")
+          .join(via_ov, (u.location_code == via_ov.a_loc) & (u.override_norm == via_ov.o_norm), "left").drop("a_loc"))
+    return (u.withColumn("admin1_code", F.coalesce("d_code", "o_code"))
+             .withColumn("admin1_name", F.coalesce("d_name", "o_name"))
+             .drop("d_norm", "d_code", "d_name", "o_norm", "o_code", "o_name"))
+
+@dlt.table(comment="FEWS NET admin-1 names that did not match a COD p-code; add NAME_OVERRIDES until empty")
+def fewsnet_unmatched():
+    return (_fewsnet_with_pcode().where(F.col("admin1_code").isNull())
+            .groupBy("location_code", "fewsnet_admin1").agg(F.count("*").alias("rows"),
+                                                            F.min("period_start").alias("first_seen"),
+                                                            F.max("period_start").alias("last_seen")))
+
+@dlt.table(comment="FEWS NET per admin-1 × scenario × period: share of units in Phase 3+; label = share >= 0.2")
+@dlt.expect_or_drop("matched_pcode", "admin1_code IS NOT NULL")
+@dlt.expect("enough_units", "n_units >= 1")
+def fewsnet_admin1():
+    u = _fewsnet_with_pcode()
+    return (u.groupBy("location_code", "admin1_code", "admin1_name", "scenario", "period_start", "period_end")
+            .agg(F.count("*").alias("n_units"),
+                 F.avg((F.col("phase") >= 3).cast("double")).alias("share_units_phase3plus"),
+                 F.max("phase").alias("max_phase"),
+                 F.avg("phase").alias("mean_phase"),
+                 F.max("reporting_date").alias("reporting_date"))
+            .withColumn("phase3plus", F.col("share_units_phase3plus") >= 0.2))
+
+# COMMAND ----------
+
+@dlt.table(comment="HDX HAPI IPC (2021+): population fraction in Phase 3+ per admin-1 × period × type")
+@dlt.expect_or_drop("valid_fraction", "frac_phase3plus BETWEEN 0 AND 1")
+def ipc_admin1():
+    i = spark.read.table(f"{B}.ipc")
+    return (i.where((F.col("admin_level") == 1) & (F.col("ipc_phase") == "3+"))
+            .select("location_code", "admin1_code", "admin1_name",
+                    F.regexp_replace("ipc_type", " ", "_").alias("ipc_type"),
+                    F.to_date("reference_period_start").alias("period_start"),
+                    F.to_date("reference_period_end").alias("period_end"),
+                    F.col("population_in_phase").alias("pop_phase3plus"),
+                    F.col("population_fraction_in_phase").alias("frac_phase3plus"))
+            .withColumn("phase3plus", F.col("frac_phase3plus") >= 0.2)
+            .dropDuplicates(["admin1_code", "ipc_type", "period_start"]))
+
+# COMMAND ----------
+
+@dlt.table(comment="Monthly rainfall per admin-1: admin-2 values weighted by pixel count")
+@dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
+@dlt.expect("plausible_rain", "rainfall_mm BETWEEN 0 AND 2000")
+def rainfall_admin1_month():
+    r = spark.read.table(f"{B}.rainfall").where(F.col("version") == "final")
+    wgt = F.coalesce(F.col("number_pixels"), F.lit(1)).cast("double")
+    return (r.withColumn("month", F.trunc(F.to_date("reference_period_start"), "month"))
+            .groupBy("location_code", "admin1_code", "month")
+            .agg((F.sum(F.col("rainfall") * wgt) / F.sum(wgt)).alias("rainfall_mm"),
+                 (F.sum(F.col("rainfall_long_term_average") * wgt) / F.sum(wgt)).alias("rainfall_lta_mm"),
+                 (F.sum(F.col("rainfall_anomaly_pct") * wgt) / F.sum(wgt)).alias("rainfall_anomaly_pct"),
+                 F.count("*").alias("n_admin2")))
+
+# COMMAND ----------
+
+STAPLES = ["cereals and tubers", "pulses and nuts", "oil and fats"]
+
+@dlt.table(comment="Monthly staple-price changes per admin-1 (median across market × commodity series, log scale)")
+@dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
+def prices_admin1_month():
+    p = (spark.read.table(f"{B}.food_prices")
+         .where(F.col("commodity_category").isin(STAPLES) & (F.col("price_type") == "Retail")
+                & F.col("price_flag").startswith("actual") & (F.col("price") > 0))
+         .withColumn("month", F.trunc(F.to_date("reference_period_start"), "month"))
+         .groupBy("location_code", "admin1_code", "market_code", "commodity_code", "unit", "currency_code", "month")
+         .agg(F.avg("price").alias("price")))
+    s = W.partitionBy("market_code", "commodity_code", "unit", "currency_code").orderBy("month")
+    p = (p.withColumn("lp", F.log("price"))
+          .withColumn("prev_month", F.lag("month", 1).over(s))
+          .withColumn("lp_1", F.lag("lp", 1).over(s))
+          .withColumn("lp_12", F.lag("lp", 12).over(s))
+          .withColumn("month_12", F.lag("month", 12).over(s))
+          # only compare against the actual previous month / same month last year (gaps make lags lie)
+          .withColumn("mom", F.when(F.months_between("month", "prev_month") == 1, F.col("lp") - F.col("lp_1")))
+          .withColumn("yoy", F.when(F.months_between("month", "month_12") == 12, F.col("lp") - F.col("lp_12"))))
+    return (p.groupBy("location_code", "admin1_code", "month")
+            .agg(F.percentile_approx("mom", 0.5).alias("staple_logprice_mom"),
+                 F.percentile_approx("yoy", 0.5).alias("staple_logprice_yoy"),
+                 F.countDistinct("market_code").alias("n_markets"),
+                 F.count("*").alias("n_series")))
+
+# COMMAND ----------
+
+@dlt.table(comment="Monthly conflict events and fatalities per admin-1 (ACLED via HDX HAPI; attribution required)")
+@dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
+@dlt.expect("non_negative", "events_total >= 0 AND fatalities_political_violence >= 0")
+def conflict_admin1_month():
+    c = spark.read.table(f"{B}.conflict").withColumn("month", F.trunc(F.to_date("reference_period_start"), "month"))
+    # use the most detailed admin level each country reports, to avoid double counting
+    lvl = c.groupBy("location_code").agg(F.max("admin_level").alias("use_level"))
+    c = c.join(lvl, "location_code").where(F.col("admin_level") == F.col("use_level"))
+    # HAPI's event types overlap (civilian targeting is part of political violence), so never sum all rows.
+    def by_type(t, col):
+        return F.sum(F.when(F.col("event_type") == t, F.coalesce(col, F.lit(0))).otherwise(0))
+    return (c.groupBy("location_code", "admin1_code", "month")
+            .agg(by_type("political_violence", "events").alias("events_political_violence"),
+                 by_type("civilian_targeting", "events").alias("events_civilian_targeting"),
+                 by_type("demonstration", "events").alias("events_demonstration"),
+                 by_type("political_violence", "fatalities").alias("fatalities_political_violence"))
+            .withColumn("events_total", F.col("events_political_violence") + F.col("events_demonstration")))
