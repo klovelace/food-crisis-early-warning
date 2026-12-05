@@ -15,7 +15,11 @@ from hapi_client import smoke_test
 
 dbutils.widgets.text("hapi_app_id", "", "HAPI app identifier")
 app_id = dbutils.widgets.get("hapi_app_id").strip()
-assert app_id, "Paste your HAPI app identifier into the widget at the top."
+if not app_id:
+    dbutils.notebook.exit(
+        "A 'HAPI app identifier' box is now at the top of this notebook (above the first cell). "
+        "Paste your identifier there, then click Run all again."
+    )
 
 # COMMAND ----------
 

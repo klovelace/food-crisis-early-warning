@@ -10,11 +10,15 @@ from datetime import datetime, timezone
 sys.path.append(os.path.abspath("../src"))
 from hapi_client import COUNTRIES, DATASETS, fetch
 
-dbutils.widgets.text("catalog", "early_warning")
-dbutils.widgets.text("hapi_app_id", "")
+dbutils.widgets.text("catalog", "early_warning", "Catalog name")
+dbutils.widgets.text("hapi_app_id", "", "HAPI app identifier")
 catalog = dbutils.widgets.get("catalog")
 app_id = dbutils.widgets.get("hapi_app_id").strip()
-assert app_id, "Paste your HAPI app identifier into the widget."
+if not app_id:
+    dbutils.notebook.exit(
+        "A 'HAPI app identifier' box is now at the top of this notebook (above the first cell). "
+        "Paste your identifier there, then click Run all again."
+    )
 landing = f"/Volumes/{catalog}/bronze/landing"
 
 # COMMAND ----------
