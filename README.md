@@ -22,7 +22,7 @@ landing/                      local raw files (git-ignored)
    `python src/ingest_local.py --make-id "early-warning-portfolio" <your email>`
 2. In Databricks: create a **Git folder** from this repo (or import the files), then run `00_setup`.
    - If it reports falling back to `workspace`, set the `catalog` widget to `workspace` in the other notebooks.
-3. Run `01_connectivity_test` with your app identifier in the widget.
+3. Run `01_connectivity_test` with your app identifier as a notebook parameter named `hapi_app_id` (View > Side panel > Parameters > Add parameter).
    - **REACHABLE:** run `02_ingest_hapi`.
    - **BLOCKED:** on your laptop, run `$env:HAPI_APP_ID="<id>"` then `python src/ingest_local.py`, and upload `landing/*` to `/Volumes/<catalog>/bronze/landing/`.
 4. Put the FEWS NET Data Warehouse CSV exports in `landing/fewsnet/`.

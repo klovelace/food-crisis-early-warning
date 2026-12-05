@@ -5,7 +5,7 @@
 # MAGIC - **Reachable** → run `02_ingest_hapi` here in Databricks.
 # MAGIC - **Blocked** → run `src/ingest_local.py` on your laptop and upload `landing/` to the Volume.
 # MAGIC
-# MAGIC Store your HAPI app identifier as a secret if your workspace allows it; otherwise paste it into the widget (it isn't a password, but keep it out of Git).
+# MAGIC Store your HAPI app identifier as a secret if your workspace allows it; otherwise add it as a notebook parameter named `hapi_app_id` (View > Side panel > Parameters) (it isn't a password, but keep it out of Git).
 
 # COMMAND ----------
 
@@ -17,8 +17,8 @@ dbutils.widgets.text("hapi_app_id", "", "HAPI app identifier")
 app_id = dbutils.widgets.get("hapi_app_id").strip()
 if not app_id:
     dbutils.notebook.exit(
-        "A 'HAPI app identifier' box is now at the top of this notebook (above the first cell). "
-        "Paste your identifier there, then click Run all again."
+        "No HAPI app identifier yet. Open View > Side panel > Parameters, click 'Add parameter', "
+        "name it hapi_app_id (exactly), paste your identifier as its value, then click Run all again."
     )
 
 # COMMAND ----------

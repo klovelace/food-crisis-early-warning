@@ -16,8 +16,8 @@ catalog = dbutils.widgets.get("catalog")
 app_id = dbutils.widgets.get("hapi_app_id").strip()
 if not app_id:
     dbutils.notebook.exit(
-        "A 'HAPI app identifier' box is now at the top of this notebook (above the first cell). "
-        "Paste your identifier there, then click Run all again."
+        "No HAPI app identifier yet. Open View > Side panel > Parameters, click 'Add parameter', "
+        "name it hapi_app_id (exactly), paste your identifier as its value, then click Run all again."
     )
 landing = f"/Volumes/{catalog}/bronze/landing"
 
