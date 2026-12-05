@@ -1,0 +1,6 @@
+landing/
+__pycache__/
+*.pyc
+.env
+.databricks/
+NOTES-private.md
