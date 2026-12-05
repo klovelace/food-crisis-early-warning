@@ -25,7 +25,7 @@ landing/                      local raw files (git-ignored)
 3. Run `01_connectivity_test` with your app identifier as a notebook parameter named `hapi_app_id` (View > Side panel > Parameters > Add parameter).
    - **REACHABLE:** run `02_ingest_hapi`.
    - **BLOCKED:** on your laptop, run `$env:HAPI_APP_ID="<id>"` then `python src/ingest_local.py`, and upload `landing/*` to `/Volumes/<catalog>/bronze/landing/`.
-4. Put the FEWS NET Data Warehouse CSV exports in `landing/fewsnet/`.
+4. Snapshot FEWS NET (public API, 2011 onward): `python src/fewsnet_snapshot.py`, then upload `landing/fewsnet/*.csv` to `/Volumes/<catalog>/bronze/landing/fewsnet/`.
 5. Run `03_bronze_autoloader`. Check the IPC coverage table at the bottom.
 
 ## Data and attribution
