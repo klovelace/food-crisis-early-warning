@@ -67,7 +67,7 @@ Steps:
 Run `notebooks/06_models` (Run all, about 5–10 minutes on serverless).
 - **Rolling origin:** each test year 2019–2025 is predicted by a model trained only on labels known before that year began.
 - **Models:** logistic regression, gradient boosting, and gradient boosting trained only on areas not yet in Phase 3+ (the onset case). The decision threshold is picked on the last training year, never on the test year.
-- **MLflow:** results are logged to the experiment `/Users/<you>/food-crisis-early-warning` (open it under **Experiments**).
+- **MLflow:** results are logged to the experiment `/Users/<you>/early-warning-experiments` (open it under **Experiments**).
 - **Output:** the notebook shows a head-to-head table against persistence and FEWS NET on the same rows, and saves `gold.backtest_predictions` for Day 8.
 
 ## Data and attribution

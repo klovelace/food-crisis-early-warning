@@ -51,7 +51,7 @@ NUMERIC = [
 CATEGORICAL = ["location_code"]
 
 user = spark.sql("SELECT current_user()").first()[0]
-mlflow.set_experiment(f"/Users/{user}/food-crisis-early-warning")
+mlflow.set_experiment(f"/Users/{user}/early-warning-experiments")  # must not clash with the Git folder name
 
 # COMMAND ----------
 
