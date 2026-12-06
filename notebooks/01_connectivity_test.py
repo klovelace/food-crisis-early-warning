@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 01 · Can Databricks reach HDX HAPI?
 # MAGIC Free Edition only allows outbound internet to a short list of trusted sites. This notebook decides the ingestion route:

@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 02 · Ingest HDX HAPI → landing Volume (only if 01 says REACHABLE)
 # MAGIC Writes `landing/<dataset>/<ISO3>.jsonl`, exactly like `src/ingest_local.py`, so everything downstream is the same either way.

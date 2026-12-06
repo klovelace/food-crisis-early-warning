@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 00 · Setup: catalog, schemas, landing Volume
 # MAGIC Creates the Unity Catalog structure for the project:

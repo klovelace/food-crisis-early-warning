@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 04 · Silver checks (run after the silver pipeline)
 # MAGIC 1. Unmatched FEWS NET names (should be empty; otherwise add to `NAME_OVERRIDES` in `pipelines/silver_pipeline.py`)

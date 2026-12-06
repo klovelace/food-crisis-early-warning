@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 05 · Gold checks (run after the pipeline)
 # MAGIC 1. **Leakage tests**: these must all pass before any modelling

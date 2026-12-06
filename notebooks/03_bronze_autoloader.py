@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 03 · Bronze: Auto Loader from the landing Volume into Delta tables
 # MAGIC One bronze table per dataset, stored as received, plus `_source_file` and `_loaded_at`.
