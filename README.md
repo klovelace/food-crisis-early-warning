@@ -2,7 +2,7 @@
 
 Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into food crisis (IPC Phase 3+) 3–6 months ahead, using only open data. The forecasts are checked against FEWS NET's own past projections.
 
-> Status: Day 7, onset models and NDVI. See [PLAN.md](PLAN.md) for the two-week plan.
+> Status: Day 8, backtest vs FEWS NET. See [PLAN.md](PLAN.md) for the two-week plan.
 
 ## Layout
 
@@ -23,6 +23,7 @@ pipelines/gold_pipeline.py    silver -> gold: features + labels (no leakage) and
 notebooks/05_gold_checks.py   leakage tests, label balance, feature completeness, baselines
 notebooks/06_models.py        rolling-origin backtest (2019-2025), logreg + gradient boosting, MLflow, vs FEWS NET
 notebooks/07_onset_models.py  onset models, NDVI test, hybrid forecast, Unity Catalog registration, risk scores
+notebooks/08_backtest_case_studies.py  watchlist skill, lead time per onset vs FEWS NET, case studies
 landing/                      local raw files (git-ignored)
 ```
 
@@ -83,6 +84,15 @@ Run `notebooks/06_models` (Run all, about 5–10 minutes on serverless).
    - scores the hybrid forecast (persistence + onset alerts);
    - registers `gold.onset_model_3m` / `_6m` in Unity Catalog;
    - writes `gold.risk_scores` and `gold.backtest_onset`.
+
+## Day 8: backtest vs FEWS NET
+
+Run `notebooks/08_backtest_case_studies`. It covers:
+- **Watchlist skill:** top 10% and 20% riskiest areas each month vs. chance and vs. FEWS NET. It also scores the model on FEWS NET's own rows, allowed the same number of flags.
+- **Lead time:** for every real onset, how many months ahead the model watchlisted it and FEWS NET projected it.
+- **Case studies:** Kenya 2021–22, Ethiopia 2021–22, Somalia 2021–23.
+
+It writes `gold.backtest_events` for the dashboard.
 
 ## Data and attribution
 
