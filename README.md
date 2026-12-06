@@ -2,7 +2,7 @@
 
 Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into food crisis (IPC Phase 3+) 3–6 months ahead, using only open data. The forecasts are checked against FEWS NET's own past projections.
 
-> Status: Day 8, backtest vs FEWS NET. See [PLAN.md](PLAN.md) for the two-week plan.
+> Status: Day 9, dashboard and Genie. See [PLAN.md](PLAN.md) for the two-week plan.
 
 ## Layout
 
@@ -24,6 +24,9 @@ notebooks/05_gold_checks.py   leakage tests, label balance, feature completeness
 notebooks/06_models.py        rolling-origin backtest (2019-2025), logreg + gradient boosting, MLflow, vs FEWS NET
 notebooks/07_onset_models.py  onset models, NDVI test, hybrid forecast, Unity Catalog registration, risk scores
 notebooks/08_backtest_case_studies.py  watchlist skill, lead time per onset vs FEWS NET, case studies
+notebooks/09_dashboard_views.py  documented gold.dash_* views for the AI/BI dashboard and Genie
+data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (for the map)
+docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
 landing/                      local raw files (git-ignored)
 ```
 
@@ -94,6 +97,13 @@ Run `notebooks/08_backtest_case_studies`. It covers:
 
 It writes `gold.backtest_events` for the dashboard.
 
+## Day 9: dashboard, Genie, Job
+
+Run `notebooks/09_dashboard_views`, then follow [docs/DASHBOARD.md](docs/DASHBOARD.md) to build:
+- a 2-page AI/BI dashboard ("Outlook now" map and "Track record");
+- a Genie space with instructions and sample questions;
+- the monthly `early_warning_monthly` Job.
+
 ## Data and attribution
 
 All via [HDX HAPI](https://hapi.humdata.org):
@@ -102,7 +112,7 @@ All via [HDX HAPI](https://hapi.humdata.org):
 - WFP CHIRPS rainfall (UCSB Climate Hazards Center); full history from HDX subnational rainfall files
 - WFP MODIS vegetation (NDVI), from HDX subnational NDVI files
 - ACLED-derived conflict events (attribution required)
-- COD administrative boundaries
+- COD administrative boundaries (OCHA; admin-1 centroids in `data/`)
 
 The benchmark is the FEWS NET Data Warehouse snapshot.
 
