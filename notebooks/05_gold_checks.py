@@ -59,36 +59,52 @@ GROUP BY ALL ORDER BY 1
 
 feats = ["cur_phase3plus", "cur_share_phase3plus", "cur_phase3plus_share_12m", "rain_1m_anom", "rain_3m_anom",
          "rain_6m_anom_mean", "rain_12m_anom_min3m", "conflict_events_3m_log", "conflict_events_3m_vs_prior12m",
-         "price_yoy", "price_mom_3m_mean", "has_price_data"]
+         "price_yoy", "price_mom_3m_mean"]
 lab = f.where("month >= '2015-01-01' AND y_3m IS NOT NULL")
 display(lab.groupBy("location_code")
-        .agg(*[F.round(F.avg(F.col(c).isNotNull().cast("int")), 2).alias(c) for c in feats])
+        .agg(*[F.round(F.avg(F.col(c).isNotNull().cast("int")), 2).alias(c) for c in feats],
+             F.round(F.avg("has_price_data"), 2).alias("has_price_data"),
+             F.round(F.avg("conflict_is_national"), 2).alias("conflict_is_national"))
         .orderBy("location_code"))
 
 # COMMAND ----------
 
 # MAGIC %md ### 4 · Baselines to beat (2015 onward)
-# MAGIC **Persistence:** "next analysis = today's status". **FEWS NET:** its own near/medium-term projection.
-# MAGIC The model only earns its place if it beats persistence, especially on onsets.
+# MAGIC - **Persistence:** "the next analysis = today's status".
+# MAGIC - **FEWS NET:** its own near/medium-term projection, using only reports published by the issue month.
+# MAGIC   FEWS NET projects about 8 months past its analysis, so at 6 months it rarely covers the label month.
+# MAGIC   That gap is where an open model can add something.
+# MAGIC - `same_rows` compares persistence on exactly the rows FEWS NET covered (the fair head-to-head).
 
 # COMMAND ----------
 
 display(spark.sql("""
-WITH p AS (
-  SELECT 3 AS horizon_months, y_3m AS y, cur_phase3plus AS pred, location_code FROM gold.features_admin1_month
-   WHERE month >= '2015-01-01' AND y_3m IS NOT NULL AND cur_phase3plus IS NOT NULL
+WITH f AS (
+  SELECT h.horizon_months, location_code, admin1_code, month, cur_phase3plus,
+         CASE h.horizon_months WHEN 3 THEN y_3m ELSE y_6m END AS y
+  FROM gold.features_admin1_month CROSS JOIN (SELECT explode(array(3, 6)) AS horizon_months) h
+  WHERE month >= '2015-01-01'
+),
+j AS (
+  SELECT f.*, b.bench_phase3plus FROM f LEFT JOIN gold.fewsnet_benchmark b
+    USING (admin1_code, month, horizon_months)
+  WHERE f.y IS NOT NULL AND f.cur_phase3plus IS NOT NULL
+),
+scored AS (
+  SELECT horizon_months, 'persistence (all rows)' AS baseline, cur_phase3plus AS pred, y FROM j
   UNION ALL
-  SELECT 6, y_6m, cur_phase3plus, location_code FROM gold.features_admin1_month
-   WHERE month >= '2015-01-01' AND y_6m IS NOT NULL AND cur_phase3plus IS NOT NULL
-),
-fn AS (
-  SELECT horizon_months, y, bench_phase3plus AS pred, location_code FROM gold.fewsnet_benchmark
-   WHERE month >= '2015-01-01' AND bench_phase3plus IS NOT NULL
-),
-both AS (SELECT 'persistence' AS baseline, * FROM p UNION ALL SELECT 'fewsnet_projection', * FROM fn)
-SELECT baseline, horizon_months, count(*) AS n,
+  SELECT horizon_months, 'persistence (same rows as FEWS NET)', cur_phase3plus, y FROM j WHERE bench_phase3plus IS NOT NULL
+  UNION ALL
+  SELECT horizon_months, 'FEWS NET projection', bench_phase3plus, y FROM j WHERE bench_phase3plus IS NOT NULL
+  UNION ALL
+  SELECT horizon_months, 'persistence: onset rows only', cur_phase3plus, y FROM j WHERE cur_phase3plus = 0
+  UNION ALL
+  SELECT horizon_months, 'FEWS NET: onset rows only', bench_phase3plus, y FROM j
+   WHERE cur_phase3plus = 0 AND bench_phase3plus IS NOT NULL
+)
+SELECT horizon_months, baseline, count(*) AS n, sum(y) AS positives,
        round(avg(CAST(pred = y AS INT)), 3) AS accuracy,
        round(sum(pred * y) / nullif(sum(y), 0), 3) AS recall_phase3plus,
        round(sum(pred * y) / nullif(sum(pred), 0), 3) AS precision_phase3plus
-FROM both GROUP BY ALL ORDER BY horizon_months, baseline
+FROM scored GROUP BY ALL ORDER BY horizon_months, baseline
 """))

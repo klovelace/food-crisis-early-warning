@@ -108,13 +108,31 @@ def features_admin1_month():
           .withColumn("rain_12m_anom_min3m", F.min("rain_3m_anom").over(last(12))))
 
     # --- Conflict (ACLED via HAPI; HAPI series starts 2015, so zero-fill only from then on) ---
+    # HAPI publishes Kenya's conflict only nationally. For a country with no admin-1 series, use the national
+    # count spread evenly over its areas (keeps the time signal) and flag it so the model can tell.
     c = dlt.read("conflict_admin1_month").select("admin1_code", "month", "events_total",
                                                  "fatalities_political_violence")
-    c_end = dlt.read("conflict_admin1_month").groupBy("location_code").agg(F.max("month").alias("_c_end"))
+    a1_countries = dlt.read("conflict_admin1_month").select("location_code").distinct().withColumn("_has_a1", F.lit(True))
+    n_areas = s.select("location_code", "admin1_code").distinct().groupBy("location_code").agg(F.count("*").alias("_n"))
+    nat = (dlt.read("conflict_country_month")
+           .select("location_code", "month", F.col("events_total").alias("_nat_ev"),
+                   F.col("fatalities_political_violence").alias("_nat_fat")))
+    c_end = (dlt.read("conflict_admin1_month").select("location_code", "month")
+             .unionByName(dlt.read("conflict_country_month").select("location_code", "month"))
+             .groupBy("location_code").agg(F.max("month").alias("_c_end")))
     s = (s.join(c, ["admin1_code", "month"], "left").join(c_end, "location_code", "left")
+          .join(a1_countries, "location_code", "left").join(n_areas, "location_code", "left")
+          .join(nat, ["location_code", "month"], "left")
+          .withColumn("conflict_is_national", F.col("_has_a1").isNull().cast("int"))
           .withColumn("_c_cov", (F.col("month") >= F.lit("2015-01-01").cast("date")) & (F.col("month") <= F.col("_c_end")))
-          .withColumn("conflict_events", F.when(F.col("_c_cov"), F.coalesce("events_total", F.lit(0))))
-          .withColumn("conflict_fatalities", F.when(F.col("_c_cov"), F.coalesce("fatalities_political_violence", F.lit(0))))
+          .withColumn("conflict_events", F.when(F.col("_c_cov"), F.when(
+              F.col("conflict_is_national") == 1, F.coalesce("_nat_ev", F.lit(0)) / F.col("_n"))
+              .otherwise(F.coalesce("events_total", F.lit(0)))))
+          .withColumn("conflict_fatalities", F.when(F.col("_c_cov"), F.when(
+              F.col("conflict_is_national") == 1, F.coalesce("_nat_fat", F.lit(0)) / F.col("_n"))
+              .otherwise(F.coalesce("fatalities_political_violence", F.lit(0)))))
+          .drop("_has_a1", "_n", "_nat_ev", "_nat_fat"))
+    s = (s
           .withColumn("conflict_events_3m_log", F.log1p(F.sum("conflict_events").over(last(3))))
           .withColumn("conflict_fatalities_3m_log", F.log1p(F.sum("conflict_fatalities").over(last(3))))
           .withColumn("conflict_events_3m_vs_prior12m",

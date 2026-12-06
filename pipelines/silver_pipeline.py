@@ -250,3 +250,16 @@ def conflict_admin1_month():
                  by_type("demonstration", "events").alias("events_demonstration"),
                  by_type("political_violence", "fatalities").alias("fatalities_political_violence"))
             .withColumn("events_total", F.col("events_political_violence") + F.col("events_demonstration")))
+
+@dlt.table(comment="Monthly national conflict totals (ACLED via HDX HAPI). Kenya is only published nationally in HAPI.")
+@dlt.expect("non_negative", "events_total >= 0 AND fatalities_political_violence >= 0")
+def conflict_country_month():
+    c = (spark.read.table(f"{B}.conflict").where(F.col("admin_level") == 0)
+         .withColumn("month", F.trunc(F.to_date("reference_period_start"), "month")))
+    def by_type(t, col):
+        return F.sum(F.when(F.col("event_type") == t, F.coalesce(col, F.lit(0))).otherwise(0))
+    return (c.groupBy("location_code", "month")
+            .agg(by_type("political_violence", "events").alias("events_political_violence"),
+                 by_type("demonstration", "events").alias("events_demonstration"),
+                 by_type("political_violence", "fatalities").alias("fatalities_political_violence"))
+            .withColumn("events_total", F.col("events_political_violence") + F.col("events_demonstration")))
