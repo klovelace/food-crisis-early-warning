@@ -33,6 +33,21 @@ KE_OLD_PROVINCES = ["central", "coast", "eastern", "northeastern", "nyanza", "ri
 # Start empty-ish; add entries when the `fewsnet_unmatched` table lists a name.
 NAME_OVERRIDES = {
     ("SOM", "banaadir"): "banadir",
+    ("SOM", "hiiraan"): "hiraan",
+    ("ETH", "benshangulgumuz"): "benishangulgumuz",
+}
+
+# SNNPR (used by FEWS NET until 2023) was split into Sidama (2020), South West Ethiopia (2021),
+# and Central + South Ethiopia (2023). Re-assign its units by zone (3rd-from-last name part) to today's regions.
+SNNPR_ZONES = {
+    **dict.fromkeys(["sidama"], "sidama"),
+    **dict.fromkeys(["gurage", "guraghe", "eastgurage", "hadiya", "kembatatembaro", "kembatatibaro", "silltie",
+                     "siltie", "alaba", "halaba", "yem", "yemspecial", "tembaro", "kebena", "mareko"],
+                    "centralethiopia"),
+    **dict.fromkeys(["wolayita", "gamo", "gofa", "gamogofa", "gedeo", "southomo", "konso", "burji", "amaro", "alle",
+                     "derashe", "basketo", "segen"], "southethiopia"),
+    **dict.fromkeys(["benchmaji", "benchsheko", "mirabomo", "westomo", "dawro", "dawuro", "kefa", "keffa", "sheka",
+                     "konta", "kontaspecial"], "southwestethiopia"),
 }
 
 def norm(col):
@@ -69,6 +84,7 @@ def fewsnet_units():
     f = spark.read.table(f"{B}.fewsnet_raw")
     scen = F.create_map([F.lit(x) for kv in SCENARIO.items() for x in kv])
     iso = F.create_map([F.lit(x) for kv in ISO3.items() for x in kv])
+    snnpr = F.create_map([F.lit(x) for kv in SNNPR_ZONES.items() for x in kv])
     parts = F.split(F.col("geographic_unit_full_name"), ", ")
     f = (
         f.where(F.col("unit_type").isin("fsc_admin", "fsc_admin_lhz"))
@@ -77,6 +93,10 @@ def fewsnet_units():
         .withColumn("location_code", iso[F.col("country_code")])
         .withColumn("fewsnet_admin1", F.element_at(parts, -2))
         .withColumn("fewsnet_admin1_norm", norm(F.col("fewsnet_admin1")))
+        .withColumn("_zone_region", snnpr[norm(F.element_at(parts, -3))])
+        .withColumn("fewsnet_admin1_norm",
+                    F.when((F.col("fewsnet_admin1_norm") == "snnpr") & F.col("_zone_region").isNotNull(),
+                           F.col("_zone_region")).otherwise(F.col("fewsnet_admin1_norm")))
         .withColumn("phase", F.col("value").cast("double"))
         .withColumn("period_start", F.to_date(F.substring("projection_start", 1, 10)))
         .withColumn("period_end", F.to_date(F.substring("projection_end", 1, 10)))
