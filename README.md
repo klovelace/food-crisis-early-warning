@@ -2,7 +2,7 @@
 
 Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into food crisis (IPC Phase 3+) 3–6 months ahead, using only open data. The forecasts are checked against FEWS NET's own past projections.
 
-> Status: Day 3, silver pipeline. See [PLAN.md](PLAN.md) for the two-week plan.
+> Status: Day 4–5, gold features and labels. See [PLAN.md](PLAN.md) for the two-week plan.
 
 ## Layout
 
@@ -17,6 +17,8 @@ src/fewsnet_snapshot.py       FEWS NET Data Warehouse snapshot (public API) -> l
 src/rainfall_snapshot.py      full CHIRPS rainfall history per district from HDX -> landing/rainfall_hdx/
 pipelines/silver_pipeline.py  Lakeflow Declarative Pipeline: bronze -> silver (admin-1 x period), with data-quality rules
 notebooks/04_silver_checks.py unmatched names, table sizes, label coverage
+pipelines/gold_pipeline.py    silver -> gold: features + labels (no leakage) and the FEWS NET benchmark
+notebooks/05_gold_checks.py   leakage tests, label balance, feature completeness, baselines
 landing/                      local raw files (git-ignored)
 ```
 
@@ -45,6 +47,19 @@ Labels come from FEWS NET's history (2011 onward). HAPI's IPC data only starts i
    - Settings → Configuration: add `catalog` = your catalog name.
 3. Click **Start**. The pipeline graph shows each table and its data-quality results.
 4. Run `notebooks/04_silver_checks`. If table 1 lists unmatched FEWS NET names, add them to `NAME_OVERRIDES` in the pipeline file, push, pull, and start the pipeline again.
+
+## Day 4–5: gold features and labels
+
+`pipelines/gold_pipeline.py` runs in the same pipeline as silver and writes to the `gold` schema:
+
+- `gold.features_admin1_month`: one row per admin-1 × issue month (2011 onward).
+  - Features use only data dated at or before the issue month: the current FEWS NET status and its 12-month history, CHIRPS rainfall anomalies (1, 3, 6 and 12-month windows), ACLED conflict (3-month level and change vs. the prior year), WFP staple-price changes, and season.
+  - Labels `y_3m` / `y_6m` come from FEWS NET's next *Current Situation* analysis dated on or after t+3 / t+6. `y_*_onset` keeps only areas not in Phase 3+ at issue time.
+- `gold.fewsnet_benchmark`: FEWS NET's own projection for each label month, using only reports published by the issue month.
+
+Steps:
+1. Pull. Pipeline **Settings → Source code → add** `pipelines/gold_pipeline.py`, then **Save**, then **Run pipeline**.
+2. Run `notebooks/05_gold_checks`. All leakage tests must print PASS. Then note the baselines: persistence (about 83% accuracy at 3 months locally) and FEWS NET's projections.
 
 ## Data and attribution
 

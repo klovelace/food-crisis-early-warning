@@ -104,8 +104,10 @@ def fewsnet_units():
         .withColumn("with_assistance", F.coalesce(F.col("is_allowing_for_assistance").cast("boolean"), F.lit(False)))
         .where(~((F.col("location_code") == "KEN") & F.col("fewsnet_admin1_norm").isin(KE_OLD_PROVINCES)))
     )
-    # one row per unit/scenario/period: prefer the standard classification over the "allowing for assistance" variant
-    w = W.partitionBy("fnid", "scenario", "period_start").orderBy(F.col("with_assistance").asc(),
+    # one row per unit/scenario/period/report: prefer the standard classification over the "allowing for assistance"
+    # variant. reporting_date stays in the key: FEWS NET re-issues projections for the same period in later
+    # monthly updates, and the Day 8 benchmark must only use the version that existed at forecast time.
+    w = W.partitionBy("fnid", "scenario", "period_start", "reporting_date").orderBy(F.col("with_assistance").asc(),
                                                                   F.col("id").cast("long").desc())
     return (
         f.withColumn("_rn", F.row_number().over(w)).where("_rn = 1")
@@ -139,17 +141,19 @@ def fewsnet_unmatched():
                                                             F.min("period_start").alias("first_seen"),
                                                             F.max("period_start").alias("last_seen")))
 
-@dlt.table(comment="FEWS NET per admin-1 × scenario × period: share of units in Phase 3+; label = share >= 0.2")
+@dlt.table(comment="FEWS NET per admin-1 × scenario × period × report: share of units in Phase 3+; label = share >= 0.2")
 @dlt.expect_or_drop("matched_pcode", "admin1_code IS NOT NULL")
 @dlt.expect("enough_units", "n_units >= 1")
 def fewsnet_admin1():
     u = _fewsnet_with_pcode()
-    return (u.groupBy("location_code", "admin1_code", "admin1_name", "scenario", "period_start", "period_end")
+    # reporting_date can be missing on old rows; fall back to period_start so the key stays complete
+    u = u.withColumn("reporting_date", F.coalesce("reporting_date", "period_start"))
+    return (u.groupBy("location_code", "admin1_code", "admin1_name", "scenario", "period_start", "period_end",
+                      "reporting_date")
             .agg(F.count("*").alias("n_units"),
                  F.avg((F.col("phase") >= 3).cast("double")).alias("share_units_phase3plus"),
                  F.max("phase").alias("max_phase"),
-                 F.avg("phase").alias("mean_phase"),
-                 F.max("reporting_date").alias("reporting_date"))
+                 F.avg("phase").alias("mean_phase"))
             .withColumn("phase3plus", F.col("share_units_phase3plus") >= 0.2))
 
 # COMMAND ----------
