@@ -2,7 +2,7 @@
 
 Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into food crisis (IPC Phase 3+) 3–6 months ahead, using only open data. The forecasts are checked against FEWS NET's own past projections.
 
-> Status: Day 4–5, gold features and labels. See [PLAN.md](PLAN.md) for the two-week plan.
+> Status: Day 6, models. See [PLAN.md](PLAN.md) for the two-week plan.
 
 ## Layout
 
@@ -19,6 +19,7 @@ pipelines/silver_pipeline.py  Lakeflow Declarative Pipeline: bronze -> silver (a
 notebooks/04_silver_checks.py unmatched names, table sizes, label coverage
 pipelines/gold_pipeline.py    silver -> gold: features + labels (no leakage) and the FEWS NET benchmark
 notebooks/05_gold_checks.py   leakage tests, label balance, feature completeness, baselines
+notebooks/06_models.py        rolling-origin backtest (2019-2025), logreg + gradient boosting, MLflow, vs FEWS NET
 landing/                      local raw files (git-ignored)
 ```
 
@@ -60,6 +61,14 @@ Labels come from FEWS NET's history (2011 onward). HAPI's IPC data only starts i
 Steps:
 1. Pull. Pipeline **Settings → Source code → add** `pipelines/gold_pipeline.py`, then **Save**, then **Run pipeline**.
 2. Run `notebooks/05_gold_checks`. All leakage tests must print PASS. Then note the baselines: persistence (about 83% accuracy at 3 months locally) and FEWS NET's projections.
+
+## Day 6: models (MLflow)
+
+Run `notebooks/06_models` (Run all, about 5–10 minutes on serverless).
+- **Rolling origin:** each test year 2019–2025 is predicted by a model trained only on labels known before that year began.
+- **Models:** logistic regression, gradient boosting, and gradient boosting trained only on areas not yet in Phase 3+ (the onset case). The decision threshold is picked on the last training year, never on the test year.
+- **MLflow:** results are logged to the experiment `/Users/<you>/food-crisis-early-warning` (open it under **Experiments**).
+- **Output:** the notebook shows a head-to-head table against persistence and FEWS NET on the same rows, and saves `gold.backtest_predictions` for Day 8.
 
 ## Data and attribution
 
