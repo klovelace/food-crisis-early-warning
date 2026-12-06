@@ -72,32 +72,36 @@ else:
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ### Rainfall history (HDX, 2010 onward)
-# MAGIC HAPI only serves recent rainfall, so the full district history comes from `src/rainfall_snapshot.py`.
-# MAGIC Put its CSVs in `landing/rainfall_hdx/`.
+# MAGIC ### Rainfall and vegetation history (HDX, 2010 onward)
+# MAGIC HAPI only serves recent rainfall, so the full district histories come from `src/rainfall_snapshot.py` and
+# MAGIC `src/ndvi_snapshot.py`. Put their CSVs in `landing/rainfall_hdx/` and `landing/ndvi_hdx/`.
 
 # COMMAND ----------
 
-try:
-    rain_files = dbutils.fs.ls(f"{landing}/rainfall_hdx")
-except Exception:
-    rain_files = []
-if rain_files:
+HDX_SERIES = {
+    "rainfall_hdx": "WFP CHIRPS rainfall indicators per admin-2 dekad, from HDX (CC BY; UCSB Climate Hazards Center)",
+    "ndvi_hdx": "WFP MODIS NDVI (vegetation) indicators per admin-2 dekad, from HDX (CC BY; NASA MODIS)",
+}
+for name, comment in HDX_SERIES.items():
+    try:
+        files = dbutils.fs.ls(f"{landing}/{name}")
+    except Exception:
+        files = []
+    if not files:
+        print(f"No {name} files yet - skipping.")
+        continue
     (spark.readStream.format("cloudFiles")
         .option("cloudFiles.format", "csv")
         .option("header", "true")
-        .option("cloudFiles.schemaLocation", f"{ckpt}/rainfall_hdx/schema")
-        .load(f"{landing}/rainfall_hdx")
+        .option("cloudFiles.schemaLocation", f"{ckpt}/{name}/schema")
+        .load(f"{landing}/{name}")
         .withColumn("_source_file", F.col("_metadata.file_path"))
         .withColumn("_loaded_at", F.current_timestamp())
-        .writeStream.option("checkpointLocation", f"{ckpt}/rainfall_hdx/checkpoint")
-        .trigger(availableNow=True).toTable("bronze.rainfall_hdx")
+        .writeStream.option("checkpointLocation", f"{ckpt}/{name}/checkpoint")
+        .trigger(availableNow=True).toTable(f"bronze.{name}")
     ).awaitTermination()
-    spark.sql("COMMENT ON TABLE bronze.rainfall_hdx IS "
-              "'WFP CHIRPS rainfall indicators per admin-2 dekad, from HDX (CC BY; UCSB Climate Hazards Center)'")
-    print(f"bronze.rainfall_hdx: {spark.table('bronze.rainfall_hdx').count():,} rows")
-else:
-    print("No rainfall_hdx files yet - skipping.")
+    spark.sql(f"COMMENT ON TABLE bronze.{name} IS '{comment}'")
+    print(f"bronze.{name}: {spark.table(f'bronze.{name}').count():,} rows")
 
 # COMMAND ----------
 

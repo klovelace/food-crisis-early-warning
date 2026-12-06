@@ -107,6 +107,13 @@ def features_admin1_month():
           .withColumn("rain_6m_anom_mean", F.avg("rain_1m_anom").over(last(6)))
           .withColumn("rain_12m_anom_min3m", F.min("rain_3m_anom").over(last(12))))
 
+    # --- Vegetation (MODIS NDVI anomaly, % of long-term average; 100 = normal) ---
+    v = dlt.read("ndvi_admin1_month").select("admin1_code", "month", F.col("ndvi_anomaly_pct").alias("ndvi_anom"))
+    s = (s.join(v, ["admin1_code", "month"], "left")
+          .withColumn("ndvi_anom_3m_mean", F.avg("ndvi_anom").over(last(3)))
+          .withColumn("ndvi_anom_6m_min", F.min("ndvi_anom").over(last(6)))
+          .withColumn("ndvi_anom_change_3m", F.col("ndvi_anom") - F.lag("ndvi_anom", 3).over(by_area)))
+
     # --- Conflict (ACLED via HAPI; HAPI series starts 2015, so zero-fill only from then on) ---
     # HAPI publishes Kenya's conflict only nationally. For a country with no admin-1 series, use the national
     # count spread evenly over its areas (keeps the time signal) and flag it so the model can tell.

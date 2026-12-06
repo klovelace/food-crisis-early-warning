@@ -17,6 +17,8 @@
 # MAGIC | `rainfall_admin1_month` | admin-1 × month: pixel-weighted rainfall and anomaly |
 # MAGIC | `prices_admin1_month` | admin-1 × month: median staple-price changes (log, month-on-month and year-on-year) |
 # MAGIC | `conflict_admin1_month` | admin-1 × month: events and fatalities by type |
+# MAGIC | `conflict_country_month` | country × month: national conflict totals (used for Kenya) |
+# MAGIC | `ndvi_admin1_month` | admin-1 × month: pixel-weighted vegetation (NDVI) and anomaly |
 
 # COMMAND ----------
 
@@ -174,6 +176,34 @@ def ipc_admin1():
 
 # COMMAND ----------
 
+def _with_admin1(r):
+    """District p-code (HDX WFP files) -> current admin-1 via HAPI admin-2 metadata. The HDX files still use
+    pre-2023 Ethiopian codes for some former-SNNPR zones: ET16xx -> Sidama (ET16); the rest of ET07xx -> South
+    Ethiopia (ET08), since the zones that moved to Central and South West Ethiopia match directly."""
+    a2 = (spark.read.table(f"{B}.admin2").where(F.col("reference_period_end").isNull())
+          .select(F.col("code").alias("PCODE"), F.col("admin1_code").alias("a2_admin1")).dropDuplicates(["PCODE"]))
+    return (r.join(a2, "PCODE", "left")
+             .withColumn("admin1_code", F.coalesce(
+                 "a2_admin1",
+                 F.when(F.col("PCODE").startswith("ET16"), F.lit("ET16")),
+                 F.when(F.col("PCODE").startswith("ET07"), F.lit("ET08"))))
+             .drop("a2_admin1"))
+
+
+@dlt.table(comment="Monthly vegetation (NDVI) per admin-1 (2010 onward, HDX MODIS): district values weighted by pixel count")
+@dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
+@dlt.expect("plausible_ndvi_anomaly", "ndvi_anomaly_pct BETWEEN 0 AND 500")
+def ndvi_admin1_month():
+    v = _with_admin1(spark.read.table(f"{B}.ndvi_hdx").withColumn("date", F.to_date("date")))
+    wgt = F.coalesce(F.col("n_pixels").cast("double"), F.lit(1.0))
+    wavg = lambda c: F.sum(F.col(c).cast("double") * wgt) / F.sum(F.when(F.col(c).isNotNull(), wgt))
+    # average the month's dekads (NDVI changes slowly, so the mean is a stable monthly value)
+    return (v.withColumn("month", F.trunc("date", "month"))
+            .groupBy("location_code", "admin1_code", "month")
+            .agg(wavg("vim").alias("ndvi"), wavg("vim_avg").alias("ndvi_lta"),
+                 wavg("viq").alias("ndvi_anomaly_pct"), F.countDistinct("PCODE").alias("n_admin2")))
+
+
 @dlt.table(comment="Monthly rainfall per admin-1 (2010 onward, HDX CHIRPS): district values weighted by pixel count")
 @dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
 @dlt.expect("plausible_rain", "rainfall_mm BETWEEN 0 AND 2000")
@@ -182,16 +212,7 @@ def rainfall_admin1_month():
     r = (spark.read.table(f"{B}.rainfall_hdx")
          .withColumn("date", F.to_date("date"))
          .where((F.dayofmonth("date") == 21) & (F.col("version") == "final")))
-    # District p-code -> current admin-1 via HAPI admin-2 metadata. The rainfall file still uses pre-2023 Ethiopian
-    # codes for some former-SNNPR zones: ET16xx -> Sidama (ET16); the rest of ET07xx -> South Ethiopia (ET08),
-    # since the zones that moved to Central and South West Ethiopia match directly.
-    a2 = (spark.read.table(f"{B}.admin2").where(F.col("reference_period_end").isNull())
-          .select(F.col("code").alias("PCODE"), F.col("admin1_code").alias("a2_admin1")).dropDuplicates(["PCODE"]))
-    r = (r.join(a2, "PCODE", "left")
-         .withColumn("admin1_code", F.coalesce(
-             "a2_admin1",
-             F.when(F.col("PCODE").startswith("ET16"), F.lit("ET16")),
-             F.when(F.col("PCODE").startswith("ET07"), F.lit("ET08")))))
+    r = _with_admin1(r)
     wgt = F.coalesce(F.col("n_pixels").cast("double"), F.lit(1.0))
     wavg = lambda c: F.sum(F.col(c).cast("double") * wgt) / F.sum(F.when(F.col(c).isNotNull(), wgt))
     return (r.withColumn("month", F.trunc("date", "month"))

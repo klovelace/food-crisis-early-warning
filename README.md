@@ -2,7 +2,7 @@
 
 Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into food crisis (IPC Phase 3+) 3–6 months ahead, using only open data. The forecasts are checked against FEWS NET's own past projections.
 
-> Status: Day 6, models. See [PLAN.md](PLAN.md) for the two-week plan.
+> Status: Day 7, onset models and NDVI. See [PLAN.md](PLAN.md) for the two-week plan.
 
 ## Layout
 
@@ -15,11 +15,14 @@ notebooks/02_ingest_hapi.py   in-Databricks ingestion (only if 01 says reachable
 notebooks/03_bronze_autoloader.py   Auto Loader: landing -> bronze Delta tables, coverage check
 src/fewsnet_snapshot.py       FEWS NET Data Warehouse snapshot (public API) -> landing/fewsnet/
 src/rainfall_snapshot.py      full CHIRPS rainfall history per district from HDX -> landing/rainfall_hdx/
+src/ndvi_snapshot.py          MODIS vegetation (NDVI) history per district from HDX -> landing/ndvi_hdx/
+src/ew_models.py              shared modelling helpers (rolling-origin onset backtest, thresholds, scores)
 pipelines/silver_pipeline.py  Lakeflow Declarative Pipeline: bronze -> silver (admin-1 x period), with data-quality rules
 notebooks/04_silver_checks.py unmatched names, table sizes, label coverage
 pipelines/gold_pipeline.py    silver -> gold: features + labels (no leakage) and the FEWS NET benchmark
 notebooks/05_gold_checks.py   leakage tests, label balance, feature completeness, baselines
 notebooks/06_models.py        rolling-origin backtest (2019-2025), logreg + gradient boosting, MLflow, vs FEWS NET
+notebooks/07_onset_models.py  onset models, NDVI test, hybrid forecast, Unity Catalog registration, risk scores
 landing/                      local raw files (git-ignored)
 ```
 
@@ -70,12 +73,24 @@ Run `notebooks/06_models` (Run all, about 5–10 minutes on serverless).
 - **MLflow:** results are logged to the experiment `/Users/<you>/early-warning-experiments` (open it under **Experiments**).
 - **Output:** the notebook shows a head-to-head table against persistence and FEWS NET on the same rows, and saves `gold.backtest_predictions` for Day 8.
 
+## Day 7: onset models, NDVI, registration
+
+1. `python src/ndvi_snapshot.py`, then upload `landing/ndvi_hdx/*.csv` to `/Volumes/<catalog>/bronze/landing/ndvi_hdx/`.
+2. Pull, run `03_bronze_autoloader` (creates `bronze.ndvi_hdx`), then run the pipeline (adds `silver.ndvi_admin1_month` and the NDVI features in gold).
+3. Run `notebooks/07_onset_models`. It:
+   - backtests onset models with and without NDVI (MLflow);
+   - compares against FEWS NET at FEWS NET's own onset precision;
+   - scores the hybrid forecast (persistence + onset alerts);
+   - registers `gold.onset_model_3m` / `_6m` in Unity Catalog;
+   - writes `gold.risk_scores` and `gold.backtest_onset`.
+
 ## Data and attribution
 
 All via [HDX HAPI](https://hapi.humdata.org):
 - IPC food security
 - WFP market prices
-- WFP CHIRPS rainfall (UCSB Climate Hazards Center)
+- WFP CHIRPS rainfall (UCSB Climate Hazards Center); full history from HDX subnational rainfall files
+- WFP MODIS vegetation (NDVI), from HDX subnational NDVI files
 - ACLED-derived conflict events (attribution required)
 - COD administrative boundaries
 
