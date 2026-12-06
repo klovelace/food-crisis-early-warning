@@ -170,17 +170,33 @@ def ipc_admin1():
 
 # COMMAND ----------
 
-@dlt.table(comment="Monthly rainfall per admin-1: admin-2 values weighted by pixel count")
+@dlt.table(comment="Monthly rainfall per admin-1 (2010 onward, HDX CHIRPS): district values weighted by pixel count")
 @dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
 @dlt.expect("plausible_rain", "rainfall_mm BETWEEN 0 AND 2000")
 def rainfall_admin1_month():
-    r = spark.read.table(f"{B}.rainfall").where(F.col("version") == "final")
-    wgt = F.coalesce(F.col("number_pixels"), F.lit(1)).cast("double")
-    return (r.withColumn("month", F.trunc(F.to_date("reference_period_start"), "month"))
+    # The dekad starting on the 21st carries the 1- and 3-month rolling totals for the calendar month just ending.
+    r = (spark.read.table(f"{B}.rainfall_hdx")
+         .withColumn("date", F.to_date("date"))
+         .where((F.dayofmonth("date") == 21) & (F.col("version") == "final")))
+    # District p-code -> current admin-1 via HAPI admin-2 metadata. The rainfall file still uses pre-2023 Ethiopian
+    # codes for some former-SNNPR zones: ET16xx -> Sidama (ET16); the rest of ET07xx -> South Ethiopia (ET08),
+    # since the zones that moved to Central and South West Ethiopia match directly.
+    a2 = (spark.read.table(f"{B}.admin2").where(F.col("reference_period_end").isNull())
+          .select(F.col("code").alias("PCODE"), F.col("admin1_code").alias("a2_admin1")).dropDuplicates(["PCODE"]))
+    r = (r.join(a2, "PCODE", "left")
+         .withColumn("admin1_code", F.coalesce(
+             "a2_admin1",
+             F.when(F.col("PCODE").startswith("ET16"), F.lit("ET16")),
+             F.when(F.col("PCODE").startswith("ET07"), F.lit("ET08")))))
+    wgt = F.coalesce(F.col("n_pixels").cast("double"), F.lit(1.0))
+    wavg = lambda c: F.sum(F.col(c).cast("double") * wgt) / F.sum(F.when(F.col(c).isNotNull(), wgt))
+    return (r.withColumn("month", F.trunc("date", "month"))
             .groupBy("location_code", "admin1_code", "month")
-            .agg((F.sum(F.col("rainfall") * wgt) / F.sum(wgt)).alias("rainfall_mm"),
-                 (F.sum(F.col("rainfall_long_term_average") * wgt) / F.sum(wgt)).alias("rainfall_lta_mm"),
-                 (F.sum(F.col("rainfall_anomaly_pct") * wgt) / F.sum(wgt)).alias("rainfall_anomaly_pct"),
+            .agg(wavg("r1h").alias("rainfall_mm"),
+                 wavg("r1h_avg").alias("rainfall_lta_mm"),
+                 wavg("r1q").alias("rainfall_anomaly_pct"),
+                 wavg("r3h").alias("rainfall_3m_mm"),
+                 wavg("r3q").alias("rainfall_3m_anomaly_pct"),
                  F.count("*").alias("n_admin2")))
 
 # COMMAND ----------

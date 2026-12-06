@@ -68,6 +68,36 @@ else:
 # COMMAND ----------
 
 # MAGIC %md
+# MAGIC ### Rainfall history (HDX, 2010 onward)
+# MAGIC HAPI only serves recent rainfall, so the full district history comes from `src/rainfall_snapshot.py`.
+# MAGIC Put its CSVs in `landing/rainfall_hdx/`.
+
+# COMMAND ----------
+
+try:
+    rain_files = dbutils.fs.ls(f"{landing}/rainfall_hdx")
+except Exception:
+    rain_files = []
+if rain_files:
+    (spark.readStream.format("cloudFiles")
+        .option("cloudFiles.format", "csv")
+        .option("header", "true")
+        .option("cloudFiles.schemaLocation", f"{ckpt}/rainfall_hdx/schema")
+        .load(f"{landing}/rainfall_hdx")
+        .withColumn("_source_file", F.col("_metadata.file_path"))
+        .withColumn("_loaded_at", F.current_timestamp())
+        .writeStream.option("checkpointLocation", f"{ckpt}/rainfall_hdx/checkpoint")
+        .trigger(availableNow=True).toTable("bronze.rainfall_hdx")
+    ).awaitTermination()
+    spark.sql("COMMENT ON TABLE bronze.rainfall_hdx IS "
+              "'WFP CHIRPS rainfall indicators per admin-2 dekad, from HDX (CC BY; UCSB Climate Hazards Center)'")
+    print(f"bronze.rainfall_hdx: {spark.table('bronze.rainfall_hdx').count():,} rows")
+else:
+    print("No rainfall_hdx files yet - skipping.")
+
+# COMMAND ----------
+
+# MAGIC %md
 # MAGIC ### Quick look: coverage by country and year
 # MAGIC This is the first sign of whether IPC data is too sparse (the Day 4 decision).
 

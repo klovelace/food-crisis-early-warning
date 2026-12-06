@@ -14,6 +14,7 @@ notebooks/01_connectivity_test.py   can Free Edition reach HAPI? decides the ing
 notebooks/02_ingest_hapi.py   in-Databricks ingestion (only if 01 says reachable)
 notebooks/03_bronze_autoloader.py   Auto Loader: landing -> bronze Delta tables, coverage check
 src/fewsnet_snapshot.py       FEWS NET Data Warehouse snapshot (public API) -> landing/fewsnet/
+src/rainfall_snapshot.py      full CHIRPS rainfall history per district from HDX -> landing/rainfall_hdx/
 pipelines/silver_pipeline.py  Lakeflow Declarative Pipeline: bronze -> silver (admin-1 x period), with data-quality rules
 notebooks/04_silver_checks.py unmatched names, table sizes, label coverage
 landing/                      local raw files (git-ignored)
@@ -36,6 +37,7 @@ landing/                      local raw files (git-ignored)
 Labels come from FEWS NET's history (2011 onward). HAPI's IPC data only starts in 2021, so it serves as a second check. An admin-1 area counts as **Phase 3+** when at least 20% of its FEWS NET units are classified Phase 3 or worse. Kenya is used from 2016, when FEWS NET switched from old provinces to counties.
 
 1. In the Git folder, pull the latest.
+   - Rainfall history: HAPI only serves recent rainfall, so run `python src/rainfall_snapshot.py` (HDX CHIRPS, 2010 onward), upload `landing/rainfall_hdx/*.csv` to `/Volumes/<catalog>/bronze/landing/rainfall_hdx/`, and re-run `03_bronze_autoloader`.
 2. **Jobs & Pipelines → Create → ETL pipeline** (Lakeflow Declarative Pipeline):
    - Name: `silver_early_warning`, serverless.
    - Source code: `pipelines/silver_pipeline.py` (add existing file).
