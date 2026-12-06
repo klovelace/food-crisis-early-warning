@@ -56,7 +56,7 @@ CREATE OR REPLACE VIEW gold.dash_risk_map (
 AS SELECT r.location_code, r.admin1_code, r.admin1_name, r.month, c.center_lat, c.center_lon,
           CAST(r.cur_phase3plus AS INT), r.onset_risk_3m, r.onset_risk_6m,
           CASE WHEN r.onset_risk_6m IS NOT NULL THEN rank() OVER (ORDER BY r.onset_risk_6m DESC) END,
-          r.outlook, r.rain_3m_anom, r.ndvi_anom, r.conflict_events_3m_log
+          r.outlook_6m, r.rain_3m_anom, r.ndvi_anom, r.conflict_events_3m_log
 FROM gold.risk_scores r LEFT JOIN gold.admin1_centroids c USING (admin1_code)
 """)
 
