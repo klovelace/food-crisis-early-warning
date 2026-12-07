@@ -17,6 +17,7 @@ src/fewsnet_snapshot.py       FEWS NET Data Warehouse snapshot (public API) -> l
 src/rainfall_snapshot.py      full CHIRPS rainfall history per district from HDX -> landing/rainfall_hdx/
 src/ndvi_snapshot.py          MODIS vegetation (NDVI) history per district from HDX -> landing/ndvi_hdx/
 src/ew_models.py              shared modelling helpers (rolling-origin onset backtest, thresholds, scores)
+src/admin1_boundaries.py      simplified admin-1 polygons from OCHA COD (HDX) -> data/admin1_boundaries.csv
 pipelines/silver_pipeline.py  Lakeflow Declarative Pipeline: bronze -> silver (admin-1 x period), with data-quality rules
 notebooks/04_silver_checks.py unmatched names, table sizes, label coverage
 pipelines/gold_pipeline.py    silver -> gold: features + labels (no leakage) and the FEWS NET benchmark
@@ -25,7 +26,8 @@ notebooks/06_models.py        rolling-origin backtest (2019-2025), logreg + grad
 notebooks/07_onset_models.py  onset models, NDVI test, hybrid forecast, Unity Catalog registration, risk scores
 notebooks/08_backtest_case_studies.py  watchlist skill, lead time per onset vs FEWS NET, case studies
 notebooks/09_dashboard_views.py  documented gold.dash_* views for the AI/BI dashboard and Genie
-data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (for the map)
+data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
+data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
 landing/                      local raw files (git-ignored)
 ```
