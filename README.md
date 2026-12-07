@@ -45,9 +45,9 @@ Same rows, same 3-month horizon, and each month the model may flag only as many 
 - **Kenya 2021 drought:** the arid counties (Turkana, Mandera, Marsabit, Wajir, Garissa) were on the watchlist **6–9 months** before they entered Phase 3+. In Turkana, 6-month risk climbed to 0.77 in December 2020; the county was in Phase 3+ from February 2021.
 - **Ethiopia 2021–22:** the conflict-driven onsets in Tigray, Afar and Amhara were **missed**. Rainfall, vegetation and lagged conflict counts do not see a war's sudden shocks to access and markets.
 
-![Track record: who warned first, lead times, watchlist hit rate, Turkana history](docs/dashboard_track_record.png)
+![Track record: fair head-to-head with FEWS NET (same rows, same alert budget, 3 months ahead), the gap with 95% intervals, who caught each onset, watchlist hit rate](docs/dashboard_track_record.png)
 
-*The dashboard's "who warned first" charts credit any watchlist appearance 3–9 months ahead against FEWS NET's 4-month projections. For the like-for-like comparison, use the notebook 12 table above.*
+*Dashboard page 2 shows the notebook 12 comparison: FEWS NET is ahead when scored on its own later analyses, and level with the model when scored on independent IPC analyses.*
 
 ### Limits
 
