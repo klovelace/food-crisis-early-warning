@@ -99,7 +99,9 @@ summary, rows = [], []
 for h in sorted(allp.horizon_months.unique()):
     d = pick(h)
     d = d[d["bench_phase3plus"].notna()].copy()
-    assert len(d), f"horizon {h}: no rows with a FEWS NET projection (check gold.backtest_onset_all.bench_phase3plus)"
+    if d.empty:   # FEWS NET's projections reach about 4 months; a fair head-to-head only exists where it projected
+        print(f"horizon {h}: FEWS NET had no projection on file covering t+{h}, so there is no like-for-like comparison")
+        continue
     d["bench_phase3plus"] = d["bench_phase3plus"].astype(float).astype(int)
     d = matched_flags(d)
     print(f"horizon {h}: {len(d):,} rows with a FEWS NET projection, {d.month.nunique()} issue months")
@@ -129,8 +131,11 @@ display(pd.DataFrame(rows).round(3))
 ev_rows = []
 for h in sorted(allp.horizon_months.unique()):
     d = pick(h)
-    d = matched_flags(d[d["bench_phase3plus"].notna()].assign(
-        bench_phase3plus=lambda x: x.bench_phase3plus.astype(float).astype(int)))
+    d = d[d["bench_phase3plus"].notna()]
+    if d.empty:
+        print(f"horizon {h}: no FEWS NET projections on file, skipped")
+        continue
+    d = matched_flags(d.assign(bench_phase3plus=lambda x: x.bench_phase3plus.astype(float).astype(int)))
     ev = (d[d.y == 1].groupby(["location_code", "admin1_code", "admin1_name", "label_month"])
             .agg(fewsnet=("bench_phase3plus", "max"), model=("model_flag", "max")).reset_index())
     ev["who"] = np.select([(ev.model == 1) & (ev.fewsnet == 0), (ev.model == 1) & (ev.fewsnet == 1),
@@ -141,7 +146,7 @@ for h in sorted(allp.horizon_months.unique()):
     by_c = ev.groupby(["location_code", "who"]).size().unstack(fill_value=0)
     print(f"horizon {h}: {len(ev)} onset events with a FEWS NET projection on file")
     display(by_c.reset_index())
-display(pd.concat(ev_rows).round(3))
+display(pd.concat(ev_rows).round(3)) if ev_rows else print('no comparable horizons')
 
 # COMMAND ----------
 
