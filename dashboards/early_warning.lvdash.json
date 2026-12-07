@@ -525,7 +525,7 @@
     },
     {
       "name": "2402738c",
-      "displayName": "Track record 2019–2025",
+      "displayName": "Track record (backtest)",
       "layout": [
         {
           "widget": {
@@ -558,7 +558,7 @@
                 "showTitle": true,
                 "title": "Who warned first, by country",
                 "showDescription": true,
-                "description": "247 onsets into Phase 3+, 2019–2025"
+                "description": "247 onsets into Phase 3+; forecasts issued 2019–2025, out of sample"
               },
               "version": 3,
               "mark": {

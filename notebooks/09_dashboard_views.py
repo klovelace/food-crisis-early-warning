@@ -144,12 +144,15 @@ CREATE OR REPLACE VIEW gold.dash_watchlist_skill (
   lift_vs_chance COMMENT 'hit_rate divided by the base onset rate'
 ) COMMENT 'Headline backtest skill of the monthly watchlist, out of sample 2019-2025'
 AS WITH r AS (
-  SELECT horizon_months, y, percent_rank() OVER (PARTITION BY horizon_months, month ORDER BY prob DESC) AS pr
+  -- same cut as notebook 08: rank within month (ties broken by order), as a share of that month's eligible areas
+  SELECT horizon_months, y,
+         row_number() OVER (PARTITION BY horizon_months, month ORDER BY prob DESC)
+           / count(*) OVER (PARTITION BY horizon_months, month) AS pr
   FROM gold.backtest_onset
 ), base AS (SELECT horizon_months, avg(y) AS rate, sum(y) AS onsets FROM r GROUP BY horizon_months)
-SELECT r.horizon_months, w.name, count_if(r.pr < w.cut), avg(CASE WHEN r.pr < w.cut THEN y END),
-       sum(CASE WHEN r.pr < w.cut THEN y ELSE 0 END) / max(b.onsets),
-       avg(CASE WHEN r.pr < w.cut THEN y END) / max(b.rate)
+SELECT r.horizon_months, w.name, count_if(r.pr <= w.cut), avg(CASE WHEN r.pr <= w.cut THEN y END),
+       sum(CASE WHEN r.pr <= w.cut THEN y ELSE 0 END) / max(b.onsets),
+       avg(CASE WHEN r.pr <= w.cut THEN y END) / max(b.rate)
 FROM r CROSS JOIN (SELECT 'top 10%' AS name, 0.10 AS cut UNION ALL SELECT 'top 20%', 0.20
                    UNION ALL SELECT 'chance (everyone)', 1.01) w
 JOIN base b USING (horizon_months)

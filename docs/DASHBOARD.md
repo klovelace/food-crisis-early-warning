@@ -41,7 +41,7 @@ An area on both lists shows as "3 months", the nearer and more certain warning.
 
 Global filter: **country** (applies to `risk_map`, `area_history`, `onsets`), titled "Country".
 
-### Page 2: "Track record 2019–2025"
+### Page 2: "Track record (backtest)"
 | Widget | Type | Settings |
 |---|---|---|
 | Who warned first, by country | **Bar, horizontal, 100% stacked** | `onsets`: y = `country`, x = COUNT, color = `first_warning` (colors below; sort by value so 1 → 6 runs left to right) |

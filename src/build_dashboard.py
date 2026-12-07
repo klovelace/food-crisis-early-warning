@@ -126,7 +126,7 @@ page1 = [
 
 page2 = [
     widget("bar_first_warning_country", ONS, ["country", "first_warning", "measure(count)"],
-           {"frame": frame("Who warned first, by country", "247 onsets into Phase 3+, 2019–2025"),
+           {"frame": frame("Who warned first, by country", "247 onsets into Phase 3+; forecasts issued 2019–2025, out of sample"),
             "version": 3, "mark": {"layout": "stack"}, "widgetType": "bar",
             "encodings": {"x": {"fieldName": "measure(count)", "scale": {"type": "quantitative"},
                                 "axis": {"title": "Onsets"}},
@@ -191,7 +191,7 @@ dash = {
     "pages": [
         {"name": "164638ea", "displayName": "Outlook now", "layout": page1,
          "pageType": "PAGE_TYPE_CANVAS", "layoutVersion": "GRID_V1"},
-        {"name": "2402738c", "displayName": "Track record 2019–2025", "layout": page2,
+        {"name": "2402738c", "displayName": "Track record (backtest)", "layout": page2,
          "pageType": "PAGE_TYPE_CANVAS", "layoutVersion": "GRID_V1"},
     ],
     "uiSettings": {"theme": {"widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"}, "applyModeEnabled": False},
