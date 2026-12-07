@@ -6,12 +6,12 @@ import json
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "dashboards" / "early_warning.lvdash.json"
-RISK, HIST, SKILL, ONS = "3d825c3a", "f5000603", "cc4e8b4b", "992d1aab"
+RISK, HIST, SKILL, FAIR, FONS = "3d825c3a", "f5000603", "cc4e8b4b", "5be0f1a2", "7c19d4e3"
 
 OUTLOOK_COLORS = {"1 In Phase 3+ now": "#E67800", "2 Watchlist: 3 months": "#6A3D9A",
                   "3 Watchlist: 6 months": "#B9A3D6", "4 Not on watchlist": "#E0E0E0"}
-WARN_COLORS = {"1 Model only": "#08519C", "2 Both, model first": "#6BAED6", "3 Both, same month": "#BDBDBD",
-               "4 Both, FEWS NET first": "#FDAE6B", "5 FEWS NET only": "#D94801", "6 Neither": "#525252"}
+WHO_COLORS = {"1 FEWS NET": "#D94801", "2 Model, same budget": "#08519C", "3 Both lists (2x alerts)": "#9E9E9E"}
+CAUGHT_COLORS = {"1 Model only": "#08519C", "2 Both": "#BDBDBD", "3 FEWS NET only": "#D94801", "4 Neither": "#525252"}
 
 
 def dataset(name, display, source, measures=()):
@@ -92,11 +92,13 @@ ABOUT = [
     "Open data only (CHIRPS rainfall, MODIS NDVI, ACLED conflict, WFP prices). "
     "It complements FEWS NET and does not replace it.",
 ]
-LEAD_NOTE = [
-    "**Lead** = months between the first warning and the onset (the FEWS NET analysis that first found the area in "
-    "Phase 3+). In this benchmark every FEWS NET warning came 4 months before the onset (the projection we compare "
-    "against), while the model is scored up to 9 months ahead, so leads longer than 4 months favour the model by "
-    "construction. 'Neither' onsets were missed by both."
+FAIR_NOTE = [
+    "**A fair test against FEWS NET, 3 months ahead.** Both sides are scored on the same areas and months (only where "
+    "FEWS NET had a projection on file), and each month the model may flag only as many areas as FEWS NET flagged. "
+    "Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair "
+    "6-month comparison.",
+    "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses "
+    "(2021 onward, a small sample) the two are level. The model's value is as a second opinion, not a replacement.",
 ]
 
 page1 = [
@@ -124,44 +126,47 @@ page1 = [
           filters=["`watchlist_rank_6m` <= 15"], orders=[("watchlist_rank_6m", "ASC")]),
 ]
 
+def fair_bar(name, scored_against, title, pos):
+    return widget(name, FAIR, ["metric", "who", "avg(value)"],
+                  {"frame": frame(title, "Same rows, same number of alerts per month, 3 months ahead"),
+                   "version": 3, "mark": {"layout": "group"}, "widgetType": "bar",
+                   "encodings": {"x": {"fieldName": "avg(value)", "scale": {"type": "quantitative"},
+                                       "format": {"type": "number-percent"}, "axis": {"title": ""}},
+                                 "y": {"fieldName": "metric", "scale": {"type": "categorical"}, "axis": {"title": ""}},
+                                 "color": {**colors("who", WHO_COLORS), "legend": {"title": ""}}}},
+                  pos, filters=[f"`scored_against` = '{scored_against}'", "`horizon_months` = 3"])
+
+
 page2 = [
-    widget("bar_first_warning_country", ONS, ["country", "first_warning", "measure(count)"],
-           {"frame": frame("Who warned first, by country", "247 onsets into Phase 3+; forecasts issued 2019–2025, out of sample"),
+    text("text_fair_note", FAIR_NOTE, (0, 0, 12, 2)),
+    fair_bar("bar_fair_vs_fewsnet", "FEWS NET later analyses", "Scored against FEWS NET's later analyses", (0, 2, 6, 6)),
+    fair_bar("bar_fair_vs_ipc", "Independent IPC analyses", "Scored against independent IPC analyses (2021+)", (6, 2, 6, 6)),
+    table("table_fair_gap", FAIR,
+          [("scored_against", "Scored against"), ("metric", "Metric"), ("value", "Model"),
+           ("gap_vs_fewsnet_lo", "Model minus FEWS NET: low"), ("gap_vs_fewsnet_hi", "high"),
+           ("area_months", "Area-months"), ("onsets", "Onsets")],
+          "Model minus FEWS NET, 95% interval (an interval that excludes 0 is a real difference)", (0, 8, 12, 3),
+          filters=["`who` = '2 Model, same budget'", "`horizon_months` = 3"],
+          orders=[("scored_against", "ASC"), ("metric", "ASC")]),
+    widget("bar_fair_onsets_country", FONS, ["country", "caught_by", "measure(count)"],
+           {"frame": frame("Who caught each onset, by country",
+                           "Onsets with a FEWS NET projection on file; same alert budget, 3 months ahead"),
             "version": 3, "mark": {"layout": "stack"}, "widgetType": "bar",
             "encodings": {"x": {"fieldName": "measure(count)", "scale": {"type": "quantitative"},
                                 "axis": {"title": "Onsets"}},
                           "y": {"fieldName": "country", "scale": {"type": "categorical"}, "axis": {"title": ""}},
-                          "color": {**colors("first_warning", WARN_COLORS), "legend": {"title": "Who warned first"}}}},
-           (0, 0, 6, 6)),
-    widget("bar_model_lead", ONS, ["model_lead_months", "first_warning", "measure(count)"],
-           {"frame": frame("How early the model warned", "Onsets the model caught, by months of warning"),
-            "version": 3, "mark": {"layout": "stack"}, "widgetType": "bar",
-            "encodings": {"x": {"fieldName": "model_lead_months", "scale": {"type": "categorical"},
-                                "axis": {"title": "Model lead (months)"}},
-                          "y": {"fieldName": "measure(count)", "scale": {"type": "quantitative"},
-                                "axis": {"title": "Onsets"}},
-                          "color": {**colors("first_warning", WARN_COLORS), "legend": {"title": "Who warned first"}}}},
-           (6, 0, 6, 6), filters=["`model_lead_months` IS NOT NULL"]),
-    widget("bar_head_start", ONS, ["head_start_months", "first_warning", "measure(count)"],
-           {"frame": frame("When both warned: who was earlier", "Right of 0 = model warned earlier (months)"),
-            "version": 3, "mark": {"layout": "stack"}, "widgetType": "bar",
-            "encodings": {"x": {"fieldName": "head_start_months", "scale": {"type": "categorical"},
-                                "axis": {"title": "Model head start (months)"}},
-                          "y": {"fieldName": "measure(count)", "scale": {"type": "quantitative"},
-                                "axis": {"title": "Onsets"}},
-                          "color": {**colors("first_warning", WARN_COLORS), "legend": {"title": "Who warned first"}}}},
-           (0, 6, 6, 5), filters=["`who_warned` = 'both'"]),
+                          "color": {**colors("caught_by", CAUGHT_COLORS), "legend": {"title": "Caught by"}}}},
+           (0, 11, 6, 6), filters=["`horizon_months` = 3"]),
     widget("bar_watchlist_skill", SKILL, ["watchlist", "horizon_months", "avg(hit_rate)"],
-           {"frame": frame("Watchlist hit rate", "Share of watchlisted areas that moved into Phase 3+"),
+           {"frame": frame("Model watchlist hit rate (all areas)", "Share of watchlisted areas that moved into Phase 3+"),
             "version": 3, "mark": {"layout": "group"}, "widgetType": "bar",
             "encodings": {"x": {"fieldName": "avg(hit_rate)", "scale": {"type": "quantitative"},
                                 "format": {"type": "number-percent"}, "axis": {"title": "Hit rate"}},
                           "y": {"fieldName": "watchlist", "scale": {"type": "categorical"}, "axis": {"title": ""}},
                           "color": {"fieldName": "horizon_months", "scale": {"type": "categorical"},
                                     "legend": {"title": "Horizon (months)"}}}},
-           (6, 6, 6, 5)),
-    text("text_lead_note", LEAD_NOTE, (0, 11, 12, 2)),
-    filt("filter_area", HIST, "area", "Area", (0, 13, 3, 2), single=True, default="Turkana"),
+           (6, 11, 6, 6)),
+    filt("filter_area", HIST, "area", "Area", (0, 17, 3, 2), single=True, default="Turkana"),
     widget("line_area_history", HIST, ["month", "avg(share_units_phase3plus)", "avg(onset_risk_6m)"],
            {"frame": frame("Area history: Phase 3+ share vs 6-month onset risk",
                            "Risk is out of sample and shown only while the area is not in Phase 3+"),
@@ -170,12 +175,11 @@ page2 = [
                           "y": {"fields": [{"fieldName": "avg(share_units_phase3plus)", "displayName": "Phase 3+ share"},
                                            {"fieldName": "avg(onset_risk_6m)", "displayName": "Onset risk (6 mo)"}],
                                 "scale": {"type": "quantitative"}, "axis": {"title": "Share / probability"}}}},
-           (3, 13, 9, 6)),
-    table("table_onset_events", ONS,
-          [("country", "Country"), ("area", "Area"), ("onset_month", "Onset month"),
-           ("first_warning", "Who warned first"), ("model_lead_months", "Model lead (months)"),
-           ("fewsnet_lead_months", "FEWS NET lead (months)")],
-          "Onset events", (0, 19, 12, 6), orders=[("onset_month", "DESC")]),
+           (3, 17, 9, 6)),
+    table("table_fair_onsets", FONS,
+          [("country", "Country"), ("area", "Area"), ("onset_month", "Onset month"), ("caught_by", "Caught by")],
+          "Onset events (fair comparison, 3 months ahead)", (0, 23, 12, 6),
+          filters=["`horizon_months` = 3"], orders=[("onset_month", "DESC")]),
 ]
 
 dash = {
@@ -186,7 +190,8 @@ dash = {
             ("watchlist_6m", "SUM(on_watchlist_6m)", "Watchlist: 6 months")]),
         dataset(HIST, "dash_area_history", "dash_area_history"),
         dataset(SKILL, "dash_watchlist_skill", "dash_watchlist_skill"),
-        dataset(ONS, "dash_onset_events", "dash_onset_events"),
+        dataset(FAIR, "dash_fair_scores", "dash_fair_scores"),
+        dataset(FONS, "dash_fair_onsets", "dash_fair_onsets"),
     ],
     "pages": [
         {"name": "164638ea", "displayName": "Outlook now", "layout": page1,

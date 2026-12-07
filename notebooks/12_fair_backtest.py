@@ -19,7 +19,8 @@
 # MAGIC    and on the conflict-driven onsets in Tigray, Afar and Amhara that the base model missed?
 # MAGIC
 # MAGIC Input: `gold.backtest_onset_all` (notebook 07, out of sample 2019–2025), `silver.ipc_admin1`.
-# MAGIC Output: `gold.fair_backtest_summary`.
+# MAGIC Output: `gold.fair_backtest_summary`, `gold.fair_onset_events`, and the dashboard views
+# MAGIC `gold.dash_fair_scores` and `gold.dash_fair_onsets` (page 2 of the dashboard).
 
 # COMMAND ----------
 
@@ -116,9 +117,11 @@ for h in sorted(allp.horizon_months.unique()):
     # union: what an analyst gets by reading both lists
     d["either"] = (d.model_flag | d.bench_phase3plus).astype(int)
     rows.append({"horizon": h, "who": "FEWS NET + model (union, 2x budget)", **metrics(d.y, d.either)})
+    ci = {"precision_diff_lo": lo_p, "precision_diff_hi": hi_p, "recall_diff_lo": lo_r, "recall_diff_hi": hi_r}
     for who, col in [("fewsnet", "bench_phase3plus"), ("model_matched", "model_flag"), ("union", "either")]:
         m = metrics(d.y, d[col])
-        summary.append({"label_source": "FEWS NET", "horizon": h, "who": who, **m})
+        summary.append({"label_source": "FEWS NET", "horizon": h, "who": who, **m,
+                        **(ci if who == "model_matched" else {})})
 display(pd.DataFrame(rows).round(3))
 
 # COMMAND ----------
@@ -128,7 +131,7 @@ display(pd.DataFrame(rows).round(3))
 
 # COMMAND ----------
 
-ev_rows = []
+ev_rows, ev_all = [], []
 for h in sorted(allp.horizon_months.unique()):
     d = pick(h)
     d = d[d["bench_phase3plus"].notna()]
@@ -140,6 +143,7 @@ for h in sorted(allp.horizon_months.unique()):
             .agg(fewsnet=("bench_phase3plus", "max"), model=("model_flag", "max")).reset_index())
     ev["who"] = np.select([(ev.model == 1) & (ev.fewsnet == 0), (ev.model == 1) & (ev.fewsnet == 1),
                            (ev.model == 0) & (ev.fewsnet == 1)], ["model only", "both", "FEWS NET only"], "neither")
+    ev_all.append(ev.assign(horizon=h))
     t = ev.who.value_counts().rename("events").reset_index()
     t["horizon"], t["share"] = h, t.events / len(ev)
     ev_rows.append(t)
@@ -199,10 +203,16 @@ for h in sorted(allp.horizon_months.unique()):
     f = matched_flags(f.assign(bench_phase3plus=lambda x: x.bench_phase3plus.astype(float).astype(int))) if len(f) else f
     if len(f):
         mf, mm = metrics(f.ipc_y, f.bench_phase3plus), metrics(f.ipc_y, f.model_flag)
+        lo_p, hi_p = boot_diff(f, "ipc_y", "model_flag", "bench_phase3plus", "precision")
+        lo_r, hi_r = boot_diff(f, "ipc_y", "model_flag", "bench_phase3plus", "recall")
+        r.update({"precision_minus_fewsnet_95ci": f"[{lo_p:+.3f}, {hi_p:+.3f}]",
+                  "recall_minus_fewsnet_95ci": f"[{lo_r:+.3f}, {hi_r:+.3f}]"})
         r.update({"same_rows_n": len(f), "fewsnet_precision_vs_ipc": mf["precision"], "fewsnet_recall_vs_ipc": mf["recall"],
                   "model_precision_vs_ipc_same_budget": mm["precision"], "model_recall_vs_ipc_same_budget": mm["recall"]})
+        ci = {"precision_diff_lo": lo_p, "precision_diff_hi": hi_p, "recall_diff_lo": lo_r, "recall_diff_hi": hi_r}
         for who, m in [("fewsnet", mf), ("model_matched", mm)]:
-            summary.append({"label_source": "IPC", "horizon": h, "who": who, **m})
+            summary.append({"label_source": "IPC", "horizon": h, "who": who, **m,
+                            **(ci if who == "model_matched" else {})})
     summary.append({"label_source": "IPC", "horizon": h, "who": "model_watchlist_top10", **wl})
     ipc_rows.append(r)
 display(pd.DataFrame(ipc_rows).round(3))
@@ -232,13 +242,70 @@ display(pd.DataFrame(abl).round(3))
 
 # COMMAND ----------
 
-# MAGIC %md ### Save the summary
+# MAGIC %md ### Save the summary, the onset events and the dashboard views
 
 # COMMAND ----------
 
 out = pd.DataFrame(summary)
+for c in ["precision_diff_lo", "precision_diff_hi", "recall_diff_lo", "recall_diff_hi"]:
+    out[c] = out[c].astype(float) if c in out else np.nan
 (spark.createDataFrame(out).write.mode("overwrite").option("overwriteSchema", "true")
  .saveAsTable("gold.fair_backtest_summary"))
 spark.sql("COMMENT ON TABLE gold.fair_backtest_summary IS 'Fair head-to-head (notebook 12): model vs FEWS NET at a "
           "matched monthly alert budget on identical rows, scored against FEWS NET and IPC outcomes'")
 display(out.round(3))
+
+events = pd.concat(ev_all)[["horizon", "location_code", "admin1_code", "admin1_name", "label_month",
+                            "fewsnet", "model", "who"]]
+events[["fewsnet", "model"]] = events[["fewsnet", "model"]].astype(int)
+(spark.createDataFrame(events).write.mode("overwrite").option("overwriteSchema", "true")
+ .saveAsTable("gold.fair_onset_events"))
+spark.sql("COMMENT ON TABLE gold.fair_onset_events IS 'Onset events with a FEWS NET projection on file (notebook 12): "
+          "who flagged each one at a matched monthly alert budget'")
+
+COUNTRY = ("CASE location_code WHEN 'SOM' THEN 'Somalia' WHEN 'ETH' THEN 'Ethiopia' "
+           "WHEN 'KEN' THEN 'Kenya' WHEN 'SSD' THEN 'South Sudan' END")
+
+spark.sql("""
+CREATE OR REPLACE VIEW gold.dash_fair_scores (
+  horizon_months COMMENT 'Forecast horizon in months',
+  scored_against COMMENT 'Outcome labels: FEWS NET later analyses, or independent IPC analyses (2021+)',
+  who COMMENT '1 FEWS NET; 2 Model at the same alert budget; 3 Both lists combined (twice the alerts)',
+  metric COMMENT 'Precision (share of alerts that came true) or Recall (share of onsets alerted)',
+  value COMMENT 'Metric value',
+  gap_vs_fewsnet_lo COMMENT 'Model minus FEWS NET, lower end of the 95% block-bootstrap interval (model rows only)',
+  gap_vs_fewsnet_hi COMMENT 'Model minus FEWS NET, upper end of the 95% interval (model rows only)',
+  area_months COMMENT 'Rows compared (area x issue month, both sides see the same rows)',
+  onsets COMMENT 'Onsets among those rows',
+  alerts COMMENT 'Areas flagged',
+  hits COMMENT 'Flagged areas that moved into Phase 3+'
+) COMMENT 'Fair head-to-head (notebook 12): model vs FEWS NET at a matched monthly alert budget on identical rows'
+AS SELECT horizon,
+          CASE label_source WHEN 'IPC' THEN 'Independent IPC analyses' ELSE 'FEWS NET later analyses' END,
+          CASE who WHEN 'fewsnet' THEN '1 FEWS NET' WHEN 'model_matched' THEN '2 Model, same budget'
+                   ELSE '3 Both lists (2x alerts)' END,
+          m.metric, CASE m.metric WHEN 'Precision' THEN precision ELSE recall END,
+          CASE m.metric WHEN 'Precision' THEN precision_diff_lo ELSE recall_diff_lo END,
+          CASE m.metric WHEN 'Precision' THEN precision_diff_hi ELSE recall_diff_hi END,
+          rows, onsets, alerts, hits
+FROM gold.fair_backtest_summary
+CROSS JOIN (SELECT 'Precision' AS metric UNION ALL SELECT 'Recall') m
+WHERE who IN ('fewsnet', 'model_matched', 'union')
+""")
+
+spark.sql(f"""
+CREATE OR REPLACE VIEW gold.dash_fair_onsets (
+  horizon_months COMMENT 'Forecast horizon in months',
+  country COMMENT 'Country name',
+  admin1_code COMMENT 'Admin-1 p-code',
+  area COMMENT 'Admin-1 area name',
+  onset_month COMMENT 'Month the area was found in Phase 3+ (onset)',
+  caught_by COMMENT 'Who flagged it ahead, at the same alert budget on the same rows: 1 Model only; 2 Both; 3 FEWS NET only; 4 Neither'
+) COMMENT 'Onsets with a FEWS NET projection on file, and who flagged each at a matched alert budget (notebook 12)'
+AS SELECT horizon, {COUNTRY}, admin1_code, admin1_name, label_month,
+          CASE who WHEN 'model only' THEN '1 Model only' WHEN 'both' THEN '2 Both'
+                   WHEN 'FEWS NET only' THEN '3 FEWS NET only' ELSE '4 Neither' END
+FROM gold.fair_onset_events
+""")
+display(spark.sql("SELECT * FROM gold.dash_fair_scores ORDER BY scored_against, metric, who"))
+display(spark.sql("SELECT country, caught_by, count(*) AS onsets FROM gold.dash_fair_onsets GROUP BY ALL ORDER BY 1, 2"))

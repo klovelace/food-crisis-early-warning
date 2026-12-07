@@ -76,11 +76,31 @@
       }
     },
     {
-      "name": "992d1aab",
-      "displayName": "dash_onset_events",
+      "name": "5be0f1a2",
+      "displayName": "dash_fair_scores",
       "config": {
         "version": "1.1",
-        "source": "early_warning.gold.dash_onset_events",
+        "source": "early_warning.gold.dash_fair_scores",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "7c19d4e3",
+      "displayName": "dash_fair_onsets",
+      "config": {
+        "version": "1.1",
+        "source": "early_warning.gold.dash_fair_onsets",
         "dimensions": [
           {
             "expr": "source.*"
@@ -529,36 +549,377 @@
       "layout": [
         {
           "widget": {
-            "name": "bar_first_warning_country",
+            "name": "text_fair_note",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**A fair test against FEWS NET, 3 months ahead.** Both sides are scored on the same areas and months (only where FEWS NET had a projection on file), and each month the model may flag only as many areas as FEWS NET flagged. Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair 6-month comparison.",
+                "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses (2021 onward, a small sample) the two are level. The model's value is as a second opinion, not a replacement."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_fair_vs_fewsnet",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "992d1aab",
+                  "datasetName": "5be0f1a2",
                   "fields": [
                     {
-                      "name": "country",
-                      "expression": "`country`"
+                      "name": "metric",
+                      "expression": "`metric`"
                     },
                     {
-                      "name": "first_warning",
-                      "expression": "`first_warning`"
+                      "name": "who",
+                      "expression": "`who`"
                     },
                     {
-                      "name": "measure(count)",
-                      "expression": "MEASURE(`count`)"
+                      "name": "avg(value)",
+                      "expression": "AVG(`value`)"
                     }
                   ],
-                  "disaggregated": false
+                  "disaggregated": false,
+                  "filters": [
+                    {
+                      "expression": "`scored_against` = 'FEWS NET later analyses'"
+                    },
+                    {
+                      "expression": "`horizon_months` = 3"
+                    }
+                  ]
                 }
               }
             ],
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Who warned first, by country",
+                "title": "Scored against FEWS NET's later analyses",
                 "showDescription": true,
-                "description": "247 onsets into Phase 3+; forecasts issued 2019–2025, out of sample"
+                "description": "Same rows, same number of alerts per month, 3 months ahead"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "avg(value)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent"
+                  },
+                  "axis": {
+                    "title": ""
+                  }
+                },
+                "y": {
+                  "fieldName": "metric",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "axis": {
+                    "title": ""
+                  }
+                },
+                "color": {
+                  "fieldName": "who",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "1 FEWS NET",
+                        "color": "#D94801"
+                      },
+                      {
+                        "value": "2 Model, same budget",
+                        "color": "#08519C"
+                      },
+                      {
+                        "value": "3 Both lists (2x alerts)",
+                        "color": "#9E9E9E"
+                      }
+                    ]
+                  },
+                  "legend": {
+                    "title": ""
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_fair_vs_ipc",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5be0f1a2",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "who",
+                      "expression": "`who`"
+                    },
+                    {
+                      "name": "avg(value)",
+                      "expression": "AVG(`value`)"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "filters": [
+                    {
+                      "expression": "`scored_against` = 'Independent IPC analyses'"
+                    },
+                    {
+                      "expression": "`horizon_months` = 3"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Scored against independent IPC analyses (2021+)",
+                "showDescription": true,
+                "description": "Same rows, same number of alerts per month, 3 months ahead"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "avg(value)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent"
+                  },
+                  "axis": {
+                    "title": ""
+                  }
+                },
+                "y": {
+                  "fieldName": "metric",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "axis": {
+                    "title": ""
+                  }
+                },
+                "color": {
+                  "fieldName": "who",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "1 FEWS NET",
+                        "color": "#D94801"
+                      },
+                      {
+                        "value": "2 Model, same budget",
+                        "color": "#08519C"
+                      },
+                      {
+                        "value": "3 Both lists (2x alerts)",
+                        "color": "#9E9E9E"
+                      }
+                    ]
+                  },
+                  "legend": {
+                    "title": ""
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "table_fair_gap",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5be0f1a2",
+                  "fields": [
+                    {
+                      "name": "scored_against",
+                      "expression": "`scored_against`"
+                    },
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "value",
+                      "expression": "`value`"
+                    },
+                    {
+                      "name": "gap_vs_fewsnet_lo",
+                      "expression": "`gap_vs_fewsnet_lo`"
+                    },
+                    {
+                      "name": "gap_vs_fewsnet_hi",
+                      "expression": "`gap_vs_fewsnet_hi`"
+                    },
+                    {
+                      "name": "area_months",
+                      "expression": "`area_months`"
+                    },
+                    {
+                      "name": "onsets",
+                      "expression": "`onsets`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "filters": [
+                    {
+                      "expression": "`who` = '2 Model, same budget'"
+                    },
+                    {
+                      "expression": "`horizon_months` = 3"
+                    }
+                  ],
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "`scored_against`"
+                    },
+                    {
+                      "direction": "ASC",
+                      "expression": "`metric`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Model minus FEWS NET, 95% interval (an interval that excludes 0 is a real difference)"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "scored_against",
+                    "displayName": "Scored against"
+                  },
+                  {
+                    "fieldName": "metric",
+                    "displayName": "Metric"
+                  },
+                  {
+                    "fieldName": "value",
+                    "displayName": "Model"
+                  },
+                  {
+                    "fieldName": "gap_vs_fewsnet_lo",
+                    "displayName": "Model minus FEWS NET: low"
+                  },
+                  {
+                    "fieldName": "gap_vs_fewsnet_hi",
+                    "displayName": "high"
+                  },
+                  {
+                    "fieldName": "area_months",
+                    "displayName": "Area-months"
+                  },
+                  {
+                    "fieldName": "onsets",
+                    "displayName": "Onsets"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_fair_onsets_country",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "7c19d4e3",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "caught_by",
+                      "expression": "`caught_by`"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "filters": [
+                    {
+                      "expression": "`horizon_months` = 3"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Who caught each onset, by country",
+                "showDescription": true,
+                "description": "Onsets with a FEWS NET projection on file; same alert budget, 3 months ahead"
               },
               "version": 3,
               "mark": {
@@ -585,7 +946,7 @@
                   }
                 },
                 "color": {
-                  "fieldName": "first_warning",
+                  "fieldName": "caught_by",
                   "scale": {
                     "type": "categorical",
                     "mappings": [
@@ -594,29 +955,21 @@
                         "color": "#08519C"
                       },
                       {
-                        "value": "2 Both, model first",
-                        "color": "#6BAED6"
-                      },
-                      {
-                        "value": "3 Both, same month",
+                        "value": "2 Both",
                         "color": "#BDBDBD"
                       },
                       {
-                        "value": "4 Both, FEWS NET first",
-                        "color": "#FDAE6B"
-                      },
-                      {
-                        "value": "5 FEWS NET only",
+                        "value": "3 FEWS NET only",
                         "color": "#D94801"
                       },
                       {
-                        "value": "6 Neither",
+                        "value": "4 Neither",
                         "color": "#525252"
                       }
                     ]
                   },
                   "legend": {
-                    "title": "Who warned first"
+                    "title": "Caught by"
                   }
                 }
               },
@@ -627,229 +980,9 @@
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 11,
             "width": 6,
             "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "bar_model_lead",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "992d1aab",
-                  "fields": [
-                    {
-                      "name": "model_lead_months",
-                      "expression": "`model_lead_months`"
-                    },
-                    {
-                      "name": "first_warning",
-                      "expression": "`first_warning`"
-                    },
-                    {
-                      "name": "measure(count)",
-                      "expression": "MEASURE(`count`)"
-                    }
-                  ],
-                  "disaggregated": false,
-                  "filters": [
-                    {
-                      "expression": "`model_lead_months` IS NOT NULL"
-                    }
-                  ]
-                }
-              }
-            ],
-            "spec": {
-              "frame": {
-                "showTitle": true,
-                "title": "How early the model warned",
-                "showDescription": true,
-                "description": "Onsets the model caught, by months of warning"
-              },
-              "version": 3,
-              "mark": {
-                "layout": "stack"
-              },
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "model_lead_months",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "axis": {
-                    "title": "Model lead (months)"
-                  }
-                },
-                "y": {
-                  "fieldName": "measure(count)",
-                  "scale": {
-                    "type": "quantitative"
-                  },
-                  "axis": {
-                    "title": "Onsets"
-                  }
-                },
-                "color": {
-                  "fieldName": "first_warning",
-                  "scale": {
-                    "type": "categorical",
-                    "mappings": [
-                      {
-                        "value": "1 Model only",
-                        "color": "#08519C"
-                      },
-                      {
-                        "value": "2 Both, model first",
-                        "color": "#6BAED6"
-                      },
-                      {
-                        "value": "3 Both, same month",
-                        "color": "#BDBDBD"
-                      },
-                      {
-                        "value": "4 Both, FEWS NET first",
-                        "color": "#FDAE6B"
-                      },
-                      {
-                        "value": "5 FEWS NET only",
-                        "color": "#D94801"
-                      },
-                      {
-                        "value": "6 Neither",
-                        "color": "#525252"
-                      }
-                    ]
-                  },
-                  "legend": {
-                    "title": "Who warned first"
-                  }
-                }
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 6,
-            "y": 0,
-            "width": 6,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "bar_head_start",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "992d1aab",
-                  "fields": [
-                    {
-                      "name": "head_start_months",
-                      "expression": "`head_start_months`"
-                    },
-                    {
-                      "name": "first_warning",
-                      "expression": "`first_warning`"
-                    },
-                    {
-                      "name": "measure(count)",
-                      "expression": "MEASURE(`count`)"
-                    }
-                  ],
-                  "disaggregated": false,
-                  "filters": [
-                    {
-                      "expression": "`who_warned` = 'both'"
-                    }
-                  ]
-                }
-              }
-            ],
-            "spec": {
-              "frame": {
-                "showTitle": true,
-                "title": "When both warned: who was earlier",
-                "showDescription": true,
-                "description": "Right of 0 = model warned earlier (months)"
-              },
-              "version": 3,
-              "mark": {
-                "layout": "stack"
-              },
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "head_start_months",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "axis": {
-                    "title": "Model head start (months)"
-                  }
-                },
-                "y": {
-                  "fieldName": "measure(count)",
-                  "scale": {
-                    "type": "quantitative"
-                  },
-                  "axis": {
-                    "title": "Onsets"
-                  }
-                },
-                "color": {
-                  "fieldName": "first_warning",
-                  "scale": {
-                    "type": "categorical",
-                    "mappings": [
-                      {
-                        "value": "1 Model only",
-                        "color": "#08519C"
-                      },
-                      {
-                        "value": "2 Both, model first",
-                        "color": "#6BAED6"
-                      },
-                      {
-                        "value": "3 Both, same month",
-                        "color": "#BDBDBD"
-                      },
-                      {
-                        "value": "4 Both, FEWS NET first",
-                        "color": "#FDAE6B"
-                      },
-                      {
-                        "value": "5 FEWS NET only",
-                        "color": "#D94801"
-                      },
-                      {
-                        "value": "6 Neither",
-                        "color": "#525252"
-                      }
-                    ]
-                  },
-                  "legend": {
-                    "title": "Who warned first"
-                  }
-                }
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 6,
-            "width": 6,
-            "height": 5
           }
         },
         {
@@ -881,7 +1014,7 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Watchlist hit rate",
+                "title": "Model watchlist hit rate (all areas)",
                 "showDescription": true,
                 "description": "Share of watchlisted areas that moved into Phase 3+"
               },
@@ -929,25 +1062,9 @@
           },
           "position": {
             "x": 6,
-            "y": 6,
-            "width": 6,
-            "height": 5
-          }
-        },
-        {
-          "widget": {
-            "name": "text_lead_note",
-            "multilineTextboxSpec": {
-              "lines": [
-                "**Lead** = months between the first warning and the onset (the FEWS NET analysis that first found the area in Phase 3+). In this benchmark every FEWS NET warning came 4 months before the onset (the projection we compare against), while the model is scored up to 9 months ahead, so leads longer than 4 months favour the model by construction. 'Neither' onsets were missed by both."
-              ]
-            }
-          },
-          "position": {
-            "x": 0,
             "y": 11,
-            "width": 12,
-            "height": 2
+            "width": 6,
+            "height": 6
           }
         },
         {
@@ -1003,7 +1120,7 @@
           },
           "position": {
             "x": 0,
-            "y": 13,
+            "y": 17,
             "width": 3,
             "height": 2
           }
@@ -1079,19 +1196,19 @@
           },
           "position": {
             "x": 3,
-            "y": 13,
+            "y": 17,
             "width": 9,
             "height": 6
           }
         },
         {
           "widget": {
-            "name": "table_onset_events",
+            "name": "table_fair_onsets",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "992d1aab",
+                  "datasetName": "7c19d4e3",
                   "fields": [
                     {
                       "name": "country",
@@ -1106,19 +1223,16 @@
                       "expression": "`onset_month`"
                     },
                     {
-                      "name": "first_warning",
-                      "expression": "`first_warning`"
-                    },
-                    {
-                      "name": "model_lead_months",
-                      "expression": "`model_lead_months`"
-                    },
-                    {
-                      "name": "fewsnet_lead_months",
-                      "expression": "`fewsnet_lead_months`"
+                      "name": "caught_by",
+                      "expression": "`caught_by`"
                     }
                   ],
                   "disaggregated": true,
+                  "filters": [
+                    {
+                      "expression": "`horizon_months` = 3"
+                    }
+                  ],
                   "orders": [
                     {
                       "direction": "DESC",
@@ -1131,7 +1245,7 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Onset events"
+                "title": "Onset events (fair comparison, 3 months ahead)"
               },
               "version": 2,
               "widgetType": "table",
@@ -1150,16 +1264,8 @@
                     "displayName": "Onset month"
                   },
                   {
-                    "fieldName": "first_warning",
-                    "displayName": "Who warned first"
-                  },
-                  {
-                    "fieldName": "model_lead_months",
-                    "displayName": "Model lead (months)"
-                  },
-                  {
-                    "fieldName": "fewsnet_lead_months",
-                    "displayName": "FEWS NET lead (months)"
+                    "fieldName": "caught_by",
+                    "displayName": "Caught by"
                   }
                 ]
               },
@@ -1170,7 +1276,7 @@
           },
           "position": {
             "x": 0,
-            "y": 19,
+            "y": 23,
             "width": 12,
             "height": 6
           }

@@ -8,7 +8,7 @@ Run `notebooks/09_dashboard_views` first. It creates the documented `gold.dash_*
 
 **Dashboards → Create dashboard.** Name it `East Africa food-crisis early warning`.
 
-### Data tab: add 4 datasets
+### Data tab: add 5 datasets
 In each case, choose **Add data source** and pick the view:
 
 | Dataset name | Source |
@@ -16,7 +16,8 @@ In each case, choose **Add data source** and pick the view:
 | `risk_map` | `early_warning.gold.dash_risk_map` |
 | `area_history` | `early_warning.gold.dash_area_history` |
 | `skill` | `early_warning.gold.dash_watchlist_skill` |
-| `onsets` | `early_warning.gold.dash_onset_events` |
+| `fair_scores` | `early_warning.gold.dash_fair_scores` (notebook 12) |
+| `fair_onsets` | `early_warning.gold.dash_fair_onsets` (notebook 12) |
 
 ### Page 1: "Outlook now"
 | Widget | Type | Settings |
@@ -39,30 +40,28 @@ In each case, choose **Add data source** and pick the view:
 
 An area on both lists shows as "3 months", the nearer and more certain warning.
 
-Global filter: **country** (applies to `risk_map`, `area_history`, `onsets`), titled "Country".
+Global filter: **country** (applies to `risk_map`, `area_history`), titled "Country".
 
 ### Page 2: "Track record (backtest)"
+Built on notebook 12's fair head-to-head: only rows where FEWS NET had a projection on file, the model allowed as
+many flags per month as FEWS NET made, both at 3 months. (An earlier version compared the model's 3–9-month watchlist
+with FEWS NET's 4-month projections, which favoured the model; `gold.dash_onset_events` still holds that view.)
+
 | Widget | Type | Settings |
 |---|---|---|
-| Who warned first, by country | **Bar, horizontal, 100% stacked** | `onsets`: y = `country`, x = COUNT, color = `first_warning` (colors below; sort by value so 1 → 6 runs left to right) |
-| When both warned: who was earlier | Bar | `onsets`, filter `who_warned` = `both`: x = `head_start_months` (−9 to 9), y = COUNT, color = `first_warning`. Title note: "right of 0 = model warned earlier" |
-| How early the model warned | Stacked bar | `onsets`, filter `model_lead_months` IS NOT NULL: x = `model_lead_months`, y = COUNT, color = `first_warning`. (A model-lead × FEWS NET-lead heatmap is not useful here: every FEWS NET warning in the benchmark came exactly 4 months ahead.) |
-| Watchlist hit rate | Bar, horizontal | `skill`: y = `watchlist`, x = `hit_rate` (format %, axis title "Hit rate"), color = `horizon_months` |
-| Area drill-down | Line | `area_history`: x = `month`; y = `share_units_phase3plus` and `onset_risk_6m` (same 0–1 scale, axis title "Share / probability"); filter = `area` |
-| Onset list | Table | `onsets`: `country`, `area`, `onset_month`, `first_warning`, `model_lead_months`, `fewsnet_lead_months` |
+| Text box | Text | What "fair" means here; FEWS NET is clearly ahead on its own labels, level on independent IPC (small sample); no 6-month comparison because FEWS NET's projections don't reach that far |
+| Scored against FEWS NET's later analyses | Bar, horizontal, grouped | `fair_scores`, filter `scored_against` = 'FEWS NET later analyses', `horizon_months` = 3: y = `metric`, x = `value` (%), color = `who` |
+| Scored against independent IPC analyses | Bar, horizontal, grouped | same, `scored_against` = 'Independent IPC analyses' |
+| Model minus FEWS NET, 95% interval | Table | `fair_scores`, filter `who` = '2 Model, same budget': `scored_against`, `metric`, `value`, `gap_vs_fewsnet_lo`, `gap_vs_fewsnet_hi`, `area_months`, `onsets` |
+| Who caught each onset, by country | Bar, horizontal, stacked | `fair_onsets`, `horizon_months` = 3: y = `country`, x = COUNT, color = `caught_by` |
+| Model watchlist hit rate | Bar, horizontal | `skill`: y = `watchlist`, x = `hit_rate` (%), color = `horizon_months` |
+| Area drill-down | Line | `area_history`: x = `month`; y = `share_units_phase3plus` and `onset_risk_6m`; filter = `area` |
+| Onset list | Table | `fair_onsets`, `horizon_months` = 3: `country`, `area`, `onset_month`, `caught_by` |
 
-**Who-warned colors** (diverging: model side blue, FEWS NET side orange):
+**Colors:** FEWS NET `#D94801` (orange), model `#08519C` (blue), both lists combined / both caught `#BDBDBD`–`#9E9E9E`
+(grey), neither `#525252`.
 
-| `first_warning` | Color |
-|---|---|
-| 1 Model only | `#08519C` |
-| 2 Both, model first | `#6BAED6` |
-| 3 Both, same month | `#BDBDBD` |
-| 4 Both, FEWS NET first | `#FDAE6B` |
-| 5 FEWS NET only | `#D94801` |
-| 6 Neither | `#525252` |
-
-Page filter: **area**, applied to `area_history` only (filters act on whole datasets, so applying it to `onsets` would shrink the country charts to one area). Keep the tile to a single row. Default it to `Turkana` for the Kenya 2021 story.
+Page filter: **area**, applied to `area_history` only (filters act on whole datasets, so applying it to `fair_onsets` would shrink the country chart to one area). Keep the tile to a single row. Default it to `Turkana` for the Kenya 2021 story.
 
 Then **Publish** and **Share → Anyone in my account**. Take screenshots of both pages for the README.
 
