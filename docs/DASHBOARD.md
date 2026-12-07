@@ -68,36 +68,40 @@ Then **Publish** and **Share → Anyone in my account**. Take screenshots of bot
 
 ## 2. Genie space: "Ask the early-warning data"
 
-**Genie → New.** Add the tables:
+**Genie → New → Connect sources manually.** Warehouse: Serverless Starter Warehouse. Add these tables (leave out `dash_area_shapes`: geometry only confuses Genie):
 - `gold.dash_risk_map`
 - `gold.dash_area_history`
 - `gold.dash_watchlist_skill`
 - `gold.dash_onset_events`
 - `gold.backtest_onset`
 
-**General instructions** (paste):
-> This space holds an open-data food-crisis early-warning model for Somalia (SOM), Ethiopia (ETH), Kenya (KEN) and South Sudan (SSD), at admin-1 level and by month.
->
-> **Definitions**
-> - "Onset" means an area not in IPC Phase 3+ that is in Phase 3+ at the next FEWS NET analysis.
-> - "Phase 3+" means at least 20% of FEWS NET units in the area are classified Phase 3 or worse.
-> - Risk columns are probabilities (0–1).
-> - The watchlist is the top 10% of areas by 6-month onset risk each month.
->
-> **Rules**
-> - Backtest results are out of sample, 2019–2025.
-> - Always mention that the model complements FEWS NET and does not replace it.
-> - Use country names, not codes, in answers.
+Rename it under **About → About this agent → edit**.
 
-**Sample questions:**
-1. Which 10 areas have the highest 6-month onset risk right now?
-2. How many onsets did the model catch that FEWS NET never projected, by country?
-3. What was the median lead time for the model vs FEWS NET in Kenya?
-4. Show Turkana's onset risk and Phase 3+ share by month in 2020–2022.
-5. What share of watchlisted areas really moved into Phase 3+ at 3 vs 6 months?
-6. Which areas are dry (rainfall under 80% of average) but not yet in Phase 3+?
+**Instructions → General instructions** (paste):
+```
+Open-data food-crisis early-warning model for Somalia, Ethiopia, Kenya and South Sudan, at admin-1 level by month.
+- Onset = an area not in IPC Phase 3+ that is in Phase 3+ at the next FEWS NET analysis.
+- Phase 3+ = at least 20% of FEWS NET units in the area classified IPC Phase 3 or worse.
+- Risk columns (onset_risk_3m, onset_risk_6m, prob) are probabilities from 0 to 1.
+- Watchlist = the top 10% of areas not yet in Phase 3+ by onset risk for that horizon (on_watchlist_3m, on_watchlist_6m in dash_risk_map).
+- first_warning in dash_onset_events says who warned first. Every FEWS NET warning in this benchmark came 4 months ahead; the model is scored up to 9 months ahead.
+- Backtest forecasts were issued 2019-2025 and are out of sample; some onsets they predicted fall in 2026.
+- Use country names, not codes. Round probabilities to 2 decimals and show hit rates as percentages.
+- Always say the model complements FEWS NET and does not replace it.
+```
 
-Test each question once. When an answer is right, save its SQL as a **trusted query**.
+**Examples → Add → Example query** (trusted SQL; each was previewed and checked against the notebook results):
+
+| Question | SQL |
+|---|---|
+| Which areas are on the 6-month watchlist right now? | `SELECT country, area, ROUND(onset_risk_6m, 2) AS onset_risk_6m, watchlist_rank_6m, issue_month FROM early_warning.gold.dash_risk_map WHERE on_watchlist_6m = 1 ORDER BY watchlist_rank_6m` |
+| How many onsets did the model catch that FEWS NET never projected, by country? | `SELECT country, COUNT(*) AS onsets, COUNT_IF(who_warned = 'model only') AS model_only, ROUND(COUNT_IF(who_warned = 'model only') / COUNT(*), 2) AS model_only_share FROM early_warning.gold.dash_onset_events GROUP BY country ORDER BY model_only DESC` |
+| When both the model and FEWS NET warned, how often was the model earlier? | `SELECT first_warning, COUNT(*) AS onsets, ROUND(AVG(head_start_months), 1) AS avg_model_head_start_months FROM early_warning.gold.dash_onset_events WHERE who_warned = 'both' GROUP BY first_warning ORDER BY first_warning` |
+| Show Turkana's 6-month onset risk and Phase 3+ share by month in 2020-2022. | `SELECT month, ROUND(onset_risk_6m, 2) AS onset_risk_6m, ROUND(share_units_phase3plus, 2) AS share_units_phase3plus, in_phase3plus FROM early_warning.gold.dash_area_history WHERE area = 'Turkana' AND month BETWEEN '2020-01-01' AND '2022-12-01' ORDER BY month` |
+| What share of watchlisted areas really moved into Phase 3+ at 3 vs 6 months? | `SELECT horizon_months, watchlist, flagged, ROUND(hit_rate, 3) AS hit_rate, ROUND(onsets_caught, 3) AS onsets_caught, ROUND(lift_vs_chance, 1) AS lift_vs_chance FROM early_warning.gold.dash_watchlist_skill ORDER BY horizon_months, watchlist` |
+| Which areas are dry (rainfall under 80% of average) but not yet in Phase 3+? | `SELECT country, area, ROUND(rain_3m_anomaly_pct) AS rain_pct_of_avg, ROUND(vegetation_anomaly_pct) AS ndvi_pct_of_avg, ROUND(onset_risk_6m, 2) AS onset_risk_6m, outlook FROM early_warning.gold.dash_risk_map WHERE in_phase3plus_now = 0 AND rain_3m_anomaly_pct < 80 ORDER BY rain_3m_anomaly_pct` |
+
+**What testing showed (before the trusted queries):** all six numbers were right (4 watchlist areas; 80 model-only onsets; 23 / 15 / 1 when both warned; Turkana peak 0.77 in Dec 2020; hit rates 39.4% / 37.6%), but Genie's narrative overreached twice (it read "had a FEWS NET projection" as "FEWS NET projected Phase 3+", and called Sidama's normal vegetation "below average"). That is why the six questions above are saved as vetted SQL. Screenshot: `docs/genie_answer.png`.
 
 ## 3. Scheduled Job (monthly refresh)
 
