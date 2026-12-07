@@ -1,10 +1,94 @@
 # Open Food-Crisis Early Warning (East Africa) on Databricks
 
-Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into food crisis (IPC Phase 3+) 3–6 months ahead, using only open data. The forecasts are checked against FEWS NET's own past projections.
+Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into food crisis (IPC Phase 3+) 3–6 months ahead, using only open data, and checks every forecast against FEWS NET's own past projections. A personal portfolio project built end to end on Databricks Free Edition.
 
-> Status: Day 9, dashboard and Genie. See [PLAN.md](PLAN.md) for the two-week plan.
+![Outlook now: watchlist map and top-risk areas](docs/dashboard_outlook.png)
 
-## Layout
+## What it does
+
+- **Lakehouse:** open data (CHIRPS rainfall, MODIS NDVI, ACLED conflict, WFP prices, IPC, FEWS NET) lands in a Unity Catalog Volume, flows through Auto Loader (bronze) and a Lakeflow declarative pipeline with data-quality rules (silver, gold), into leakage-tested features and labels.
+- **Models:** onset models (will an area *not* in Phase 3+ be in it at the next FEWS NET analysis?) trained with a rolling-origin backtest, 2019–2025, every run in MLflow; the best model per horizon is registered in Unity Catalog.
+- **Outputs:** a monthly top-10% **watchlist**, an AI/BI dashboard, a Genie space for plain-English questions, and a scheduled Job that refreshes everything on the 25th of each month.
+
+## Results (out of sample, forecasts issued 2019–2025)
+
+| Question | Answer |
+|---|---|
+| Does the model beat "no change" on every area? | **No.** Persistence wins on all rows (accuracy .848 vs .825): most areas stay in the phase they are in. The useful question is *onset*. |
+| Can it rank where onsets will happen? | Onset PR-AUC about **0.39–0.42**, roughly **3× the base rate**. Adding vegetation (NDVI) did not help: an honest null result. |
+| How often is the watchlist right? | Of areas on the top-10% watchlist, **39.7%** moved into Phase 3+ within 3 months (**3.0× chance**) and **37.3%** within 6 months (**2.6×**). |
+| How does it compare with FEWS NET? | On the same rows with the same number of flags, FEWS NET is more precise (**.595 vs .418**). The model does not replace field analysis. |
+| Does it add anything FEWS NET did not? | Of **247 onsets**, the model watchlisted **48%** (34% six or more months ahead); FEWS NET projected **28%**. **80 onsets (32%) were caught by the model only.** When both warned (39), the model was first 23 times, the same month 15 times, later once. |
+
+**Read with care:** every FEWS NET warning in this benchmark came exactly 4 months before the onset, while the model is scored up to 9 months ahead, so the longest leads favour the model by construction. 98 onsets (40%) were missed by both.
+
+### Case studies
+
+- **Kenya 2021 drought:** the arid counties (Turkana, Mandera, Marsabit, Wajir, Garissa) were on the watchlist **6–9 months** before they entered Phase 3+. In Turkana, 6-month risk climbed to 0.77 in December 2020; the county was in Phase 3+ from February 2021.
+- **Ethiopia 2021–22:** the conflict-driven onsets in Tigray, Afar and Amhara were **missed**. Rainfall, vegetation and lagged conflict counts do not see a war's sudden shocks to access and markets.
+
+![Track record: who warned first, lead times, watchlist hit rate, Turkana history](docs/dashboard_track_record.png)
+
+### Limits
+
+- **Admin-1 only:** one label per region hides district-level crises; Phase 3+ means at least 20% of FEWS NET units in the region.
+- **Labels are FEWS NET's own analyses:** the model learns to anticipate FEWS NET, not ground truth.
+- **Conflict and access shocks** are poorly captured (see Ethiopia).
+- **Some inputs refresh from a laptop:** the FEWS NET, rainfall and NDVI snapshots are uploaded by hand (`src/*_snapshot.py`); the monthly Job runs everything after that.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Sources["Open data"]
+        HAPI["HDX HAPI<br/>IPC, WFP prices, ACLED"]
+        HDX["HDX files<br/>CHIRPS rainfall, MODIS NDVI"]
+        FN["FEWS NET<br/>Data Warehouse"]
+        COD["OCHA COD<br/>admin-1 boundaries"]
+    end
+    subgraph Lakehouse["Databricks (Unity Catalog: early_warning)"]
+        VOL[("Volume<br/>landing/")]
+        BR["bronze<br/>Auto Loader"]
+        SG["silver to gold<br/>Lakeflow pipeline<br/>+ data-quality rules"]
+        CHK{{"leakage tests"}}
+        ML["onset models<br/>MLflow + UC registry"]
+        OUT["gold.risk_scores<br/>gold.backtest_*"]
+        VIEWS["gold.dash_* views"]
+    end
+    subgraph Use["Outputs"]
+        DASH["AI/BI dashboard"]
+        GENIE["Genie space"]
+    end
+    HAPI --> VOL
+    HDX --> VOL
+    FN --> VOL
+    VOL --> BR --> SG --> CHK --> ML --> OUT --> VIEWS
+    COD --> VIEWS
+    VIEWS --> DASH
+    VIEWS --> GENIE
+    JOB(["Monthly Job, 25th"]) -.-> BR
+```
+
+| Databricks feature | Where |
+|---|---|
+| Unity Catalog (catalog, schemas, Volume, model registry, column comments) | `00_setup`, `07_onset_models`, `09_dashboard_views` |
+| Auto Loader | `03_bronze_autoloader` |
+| Lakeflow declarative pipeline with expectations | `pipelines/silver_pipeline.py`, `pipelines/gold_pipeline.py` |
+| MLflow tracking, Unity Catalog models | `06_models`, `07_onset_models` |
+| AI/BI dashboard, as code | `src/build_dashboard.py`, `10_deploy_dashboard` |
+| Genie space with trusted SQL | `docs/DASHBOARD.md` section 2 |
+| Jobs (serverless, scheduled), as code | `11_create_job` |
+
+<p>
+<img src="docs/genie_answer.png" alt="Genie answering: model-only onsets by country" width="49%">
+<img src="docs/job_graph.png" alt="Monthly Job run: five tasks succeeded in 7 minutes" width="49%">
+</p>
+
+## Reproduce it
+
+The steps below follow the build order (Day 1 to Day 9).
+
+### Layout
 
 ```
 src/hapi_client.py            HDX HAPI v2 client (standard library only; shared by laptop and notebooks)
@@ -35,7 +119,7 @@ docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthl
 landing/                      local raw files (git-ignored)
 ```
 
-## Day 1 steps
+### Day 1 steps
 
 1. Get a HAPI app identifier:
    `python src/ingest_local.py --make-id "early-warning-portfolio" <your email>`
@@ -47,7 +131,7 @@ landing/                      local raw files (git-ignored)
 4. Snapshot FEWS NET (public API, 2011 onward): `python src/fewsnet_snapshot.py`, then upload `landing/fewsnet/*.csv` to `/Volumes/<catalog>/bronze/landing/fewsnet/`.
 5. Run `03_bronze_autoloader`. Check the IPC coverage table at the bottom.
 
-## Day 3: silver pipeline
+### Day 3: silver pipeline
 
 Labels come from FEWS NET's history (2011 onward). HAPI's IPC data only starts in 2021, so it serves as a second check. An admin-1 area counts as **Phase 3+** when at least 20% of its FEWS NET units are classified Phase 3 or worse. Kenya is used from 2016, when FEWS NET switched from old provinces to counties.
 
@@ -61,7 +145,7 @@ Labels come from FEWS NET's history (2011 onward). HAPI's IPC data only starts i
 3. Click **Start**. The pipeline graph shows each table and its data-quality results.
 4. Run `notebooks/04_silver_checks`. If table 1 lists unmatched FEWS NET names, add them to `NAME_OVERRIDES` in the pipeline file, push, pull, and start the pipeline again.
 
-## Day 4–5: gold features and labels
+### Day 4–5: gold features and labels
 
 `pipelines/gold_pipeline.py` runs in the same pipeline as silver and writes to the `gold` schema:
 
@@ -74,7 +158,7 @@ Steps:
 1. Pull. Pipeline **Settings → Source code → add** `pipelines/gold_pipeline.py`, then **Save**, then **Run pipeline**.
 2. Run `notebooks/05_gold_checks`. All leakage tests must print PASS. Then note the baselines: persistence (about 83% accuracy at 3 months locally) and FEWS NET's projections.
 
-## Day 6: models (MLflow)
+### Day 6: models (MLflow)
 
 Run `notebooks/06_models` (Run all, about 5–10 minutes on serverless).
 - **Rolling origin:** each test year 2019–2025 is predicted by a model trained only on labels known before that year began.
@@ -82,7 +166,7 @@ Run `notebooks/06_models` (Run all, about 5–10 minutes on serverless).
 - **MLflow:** results are logged to the experiment `/Users/<you>/early-warning-experiments` (open it under **Experiments**).
 - **Output:** the notebook shows a head-to-head table against persistence and FEWS NET on the same rows, and saves `gold.backtest_predictions` for Day 8.
 
-## Day 7: onset models, NDVI, registration
+### Day 7: onset models, NDVI, registration
 
 1. `python src/ndvi_snapshot.py`, then upload `landing/ndvi_hdx/*.csv` to `/Volumes/<catalog>/bronze/landing/ndvi_hdx/`.
 2. Pull, run `03_bronze_autoloader` (creates `bronze.ndvi_hdx`), then run the pipeline (adds `silver.ndvi_admin1_month` and the NDVI features in gold).
@@ -93,7 +177,7 @@ Run `notebooks/06_models` (Run all, about 5–10 minutes on serverless).
    - registers `gold.onset_model_3m` / `_6m` in Unity Catalog;
    - writes `gold.risk_scores` and `gold.backtest_onset`.
 
-## Day 8: backtest vs FEWS NET
+### Day 8: backtest vs FEWS NET
 
 Run `notebooks/08_backtest_case_studies`. It covers:
 - **Watchlist skill:** top 10% and 20% riskiest areas each month vs. chance and vs. FEWS NET. It also scores the model on FEWS NET's own rows, allowed the same number of flags.
@@ -102,12 +186,12 @@ Run `notebooks/08_backtest_case_studies`. It covers:
 
 It writes `gold.backtest_events` for the dashboard.
 
-## Day 9: dashboard, Genie, Job
+### Day 9: dashboard, Genie, Job
 
-Run `notebooks/09_dashboard_views`, then follow [docs/DASHBOARD.md](docs/DASHBOARD.md) to build:
-- a 2-page AI/BI dashboard ("Outlook now" map and "Track record");
-- a Genie space with instructions and sample questions;
-- the monthly `early_warning_monthly` Job.
+Run `notebooks/09_dashboard_views`, then:
+- `notebooks/10_deploy_dashboard` deploys the 2-page AI/BI dashboard from `dashboards/early_warning.lvdash.json` ("Outlook now" and "Track record");
+- `notebooks/11_create_job` creates the monthly `early_warning_monthly` Job (pass the pipeline ID from its URL);
+- the Genie space is set up by hand: tables, instructions and six trusted SQL queries are in [docs/DASHBOARD.md](docs/DASHBOARD.md).
 
 ## Data and attribution
 
@@ -117,7 +201,7 @@ All via [HDX HAPI](https://hapi.humdata.org):
 - WFP CHIRPS rainfall (UCSB Climate Hazards Center); full history from HDX subnational rainfall files
 - WFP MODIS vegetation (NDVI), from HDX subnational NDVI files
 - ACLED-derived conflict events (attribution required)
-- COD administrative boundaries (OCHA; admin-1 centroids in `data/`)
+- COD administrative boundaries (OCHA; admin-1 centroids and simplified polygons in `data/`)
 
 The benchmark is the FEWS NET Data Warehouse snapshot.
 
