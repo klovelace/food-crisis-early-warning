@@ -24,7 +24,7 @@ In each case, choose **Add data source** and pick the view:
 | In Phase 3+ now | Counter | `risk_map`, value = SUM(`in_phase3plus_now`) |
 | Watchlist: 3 months | Counter | `risk_map`, value = SUM(`on_watchlist_3m`) |
 | Watchlist: 6 months | Counter | `risk_map`, value = SUM(`on_watchlist_6m`) |
-| Map | Point map | `risk_map`: latitude, longitude; color = `outlook` (colors below), no size encoding; tooltip = `area`, `onset_risk_3m`, `onset_risk_6m`, `rain_3m_anomaly_pct`, `vegetation_anomaly_pct`. **Polygons:** `risk_map.geometry` holds the admin-1 shapes, but a custom-geometry choropleth needs a metric view and a numeric color measure; that is a later improvement. |
+| Map | Point map | `risk_map`: latitude, longitude; color = `outlook` (colors below), no size encoding; tooltip = `area`, `onset_risk_3m`, `onset_risk_6m`, `rain_3m_anomaly_pct`, `vegetation_anomaly_pct`. **Polygons:** `gold.dash_area_shapes.geometry` holds the admin-1 shapes (kept out of `dash_risk_map`, where a GEOMETRY column broke every widget), but a custom-geometry choropleth needs a metric view and a numeric color measure; that is a later improvement. |
 | Top-risk areas | Table | `risk_map`, filter `watchlist_rank_6m` ≤ 15, sort ascending; columns: `watchlist_rank_6m`, `country`, `area`, `outlook`, `onset_risk_6m`, `onset_risk_3m`, `rain_3m_anomaly_pct`, `vegetation_anomaly_pct` (narrow the rank column so all fit) |
 | Text box | Text | "Watchlist = the 10% of areas not yet in IPC Phase 3+ with the highest model risk of being in Phase 3+ at FEWS NET's analysis about 3 or 6 months out. In the 2019–2025 backtest, about 4 in 10 watchlisted areas really moved into Phase 3+ (3× chance). Open data only (CHIRPS, MODIS NDVI, ACLED, WFP prices). It complements FEWS NET and does not replace it." |
 
@@ -46,7 +46,7 @@ Global filter: **country** (applies to `risk_map`, `area_history`, `onsets`), ti
 |---|---|---|
 | Who warned first, by country | **Bar, horizontal, 100% stacked** | `onsets`: y = `country`, x = COUNT, color = `first_warning` (colors below; sort by value so 1 → 6 runs left to right) |
 | When both warned: who was earlier | Bar | `onsets`, filter `who_warned` = `both`: x = `head_start_months` (−9 to 9), y = COUNT, color = `first_warning`. Title note: "right of 0 = model warned earlier" |
-| Lead-time matrix | **Heatmap** | `onsets`: x = `fewsnet_lead_or_0`, y = `model_lead_or_0`, color = COUNT. Subtitle: "Months of warning before each onset; 0 = never warned. Above the diagonal = model earlier." |
+| How early the model warned | Stacked bar | `onsets`, filter `model_lead_months` IS NOT NULL: x = `model_lead_months`, y = COUNT, color = `first_warning`. (A model-lead × FEWS NET-lead heatmap is not useful here: every FEWS NET warning in the benchmark came exactly 4 months ahead.) |
 | Watchlist hit rate | Bar, horizontal | `skill`: y = `watchlist`, x = `hit_rate` (format %, axis title "Hit rate"), color = `horizon_months` |
 | Area drill-down | Line | `area_history`: x = `month`; y = `share_units_phase3plus` and `onset_risk_6m` (same 0–1 scale, axis title "Share / probability"); filter = `area` |
 | Onset list | Table | `onsets`: `country`, `area`, `onset_month`, `first_warning`, `model_lead_months`, `fewsnet_lead_months` |

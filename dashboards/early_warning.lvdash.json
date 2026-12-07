@@ -614,6 +614,9 @@
                         "color": "#525252"
                       }
                     ]
+                  },
+                  "legend": {
+                    "title": "Who warned first"
                   }
                 }
               },
@@ -631,7 +634,7 @@
         },
         {
           "widget": {
-            "name": "heatmap_lead_matrix",
+            "name": "bar_model_lead",
             "queries": [
               {
                 "name": "main_query",
@@ -639,43 +642,42 @@
                   "datasetName": "992d1aab",
                   "fields": [
                     {
-                      "name": "fewsnet_lead_or_0",
-                      "expression": "`fewsnet_lead_or_0`"
+                      "name": "model_lead_months",
+                      "expression": "`model_lead_months`"
                     },
                     {
-                      "name": "model_lead_or_0",
-                      "expression": "`model_lead_or_0`"
+                      "name": "first_warning",
+                      "expression": "`first_warning`"
                     },
                     {
                       "name": "measure(count)",
                       "expression": "MEASURE(`count`)"
                     }
                   ],
-                  "disaggregated": false
+                  "disaggregated": false,
+                  "filters": [
+                    {
+                      "expression": "`model_lead_months` IS NOT NULL"
+                    }
+                  ]
                 }
               }
             ],
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Lead-time matrix",
+                "title": "How early the model warned",
                 "showDescription": true,
-                "description": "Months of warning before each onset; 0 = never warned. Above the diagonal = model earlier."
+                "description": "Onsets the model caught, by months of warning"
               },
               "version": 3,
-              "widgetType": "heatmap",
+              "mark": {
+                "layout": "stack"
+              },
+              "widgetType": "bar",
               "encodings": {
                 "x": {
-                  "fieldName": "fewsnet_lead_or_0",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "axis": {
-                    "title": "FEWS NET lead (months)"
-                  }
-                },
-                "y": {
-                  "fieldName": "model_lead_or_0",
+                  "fieldName": "model_lead_months",
                   "scale": {
                     "type": "categorical"
                   },
@@ -683,10 +685,48 @@
                     "title": "Model lead (months)"
                   }
                 },
-                "color": {
+                "y": {
                   "fieldName": "measure(count)",
                   "scale": {
                     "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Onsets"
+                  }
+                },
+                "color": {
+                  "fieldName": "first_warning",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "1 Model only",
+                        "color": "#08519C"
+                      },
+                      {
+                        "value": "2 Both, model first",
+                        "color": "#6BAED6"
+                      },
+                      {
+                        "value": "3 Both, same month",
+                        "color": "#BDBDBD"
+                      },
+                      {
+                        "value": "4 Both, FEWS NET first",
+                        "color": "#FDAE6B"
+                      },
+                      {
+                        "value": "5 FEWS NET only",
+                        "color": "#D94801"
+                      },
+                      {
+                        "value": "6 Neither",
+                        "color": "#525252"
+                      }
+                    ]
+                  },
+                  "legend": {
+                    "title": "Who warned first"
                   }
                 }
               },
@@ -794,6 +834,9 @@
                         "color": "#525252"
                       }
                     ]
+                  },
+                  "legend": {
+                    "title": "Who warned first"
                   }
                 }
               },
@@ -896,7 +939,7 @@
             "name": "text_lead_note",
             "multilineTextboxSpec": {
               "lines": [
-                "**Lead** = months between the first warning and the onset (the FEWS NET analysis that first found the area in Phase 3+). The model is scored up to 9 months ahead; FEWS NET projections reach about 8 months at most, so the longest leads favour the model by construction. 'Neither' onsets were missed by both."
+                "**Lead** = months between the first warning and the onset (the FEWS NET analysis that first found the area in Phase 3+). In this benchmark every FEWS NET warning came 4 months before the onset (the projection we compare against), while the model is scored up to 9 months ahead, so leads longer than 4 months favour the model by construction. 'Neither' onsets were missed by both."
               ]
             }
           },

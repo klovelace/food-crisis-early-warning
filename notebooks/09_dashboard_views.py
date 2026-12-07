@@ -14,6 +14,7 @@
 # MAGIC | `gold.admin1_centroids` (table) | admin-1 | map coordinates (COD boundaries, OCHA) |
 # MAGIC | `gold.admin1_boundaries` (table) | admin-1 | simplified polygons for the choropleth (COD boundaries, OCHA) |
 # MAGIC | `gold.dash_risk_map` | admin-1, latest month | map + "top risk now" table |
+# MAGIC | `gold.dash_area_shapes` | admin-1 | polygons (GEOMETRY) for map layers |
 # MAGIC | `gold.dash_area_history` | admin-1 × month (2019+) | risk vs. what happened, per area |
 # MAGIC | `gold.dash_watchlist_skill` | horizon × watchlist size | headline skill tiles |
 # MAGIC | `gold.dash_onset_events` | onset event | lead-time table and "model only" catches |
@@ -64,7 +65,6 @@ CREATE OR REPLACE VIEW gold.dash_risk_map (
   issue_month COMMENT 'Month the forecast was issued (latest month with data)',
   latitude COMMENT 'Area centroid latitude',
   longitude COMMENT 'Area centroid longitude',
-  geometry COMMENT 'Area polygon (GEOMETRY, WGS84) from OCHA COD boundaries, for the choropleth map',
   in_phase3plus_now COMMENT '1 if FEWS NET currently classifies the area in IPC Phase 3+ (at least 20% of units), else 0',
   onset_risk_3m COMMENT 'Model probability that an area not yet in Phase 3+ will be in Phase 3+ at the next FEWS NET analysis about 3 months out; null if already in Phase 3+',
   onset_risk_6m COMMENT 'Same as onset_risk_3m but about 6 months out',
@@ -88,7 +88,7 @@ AS WITH ranked AS (
   FROM ranked
 )
 SELECT {COUNTRY_NAME.format(col='r.location_code')}, r.location_code, r.admin1_code, r.admin1_name, r.month,
-       c.center_lat, c.center_lon, {GEOM},
+       c.center_lat, c.center_lon,
        CAST(r.cur_phase3plus AS INT), r.onset_risk_3m, r.onset_risk_6m, r.rk3, r.rk6,
        coalesce(r.w3, 0), coalesce(r.w6, 0),
        CASE WHEN r.cur_phase3plus = 1 THEN '1 In Phase 3+ now'
@@ -98,7 +98,16 @@ SELECT {COUNTRY_NAME.format(col='r.location_code')}, r.location_code, r.admin1_c
        r.rain_3m_anom, r.ndvi_anom, r.conflict_events_3m_log
 FROM flagged r
 LEFT JOIN gold.admin1_centroids c USING (admin1_code)
-LEFT JOIN gold.admin1_boundaries b USING (admin1_code)
+""")
+
+# polygons in their own view: with a GEOMETRY column in dash_risk_map, every dashboard widget on it failed
+spark.sql(f"""
+CREATE OR REPLACE VIEW gold.dash_area_shapes (
+  admin1_code COMMENT 'Admin-1 p-code (OCHA COD); joins to dash_risk_map',
+  area COMMENT 'Admin-1 area name',
+  geometry COMMENT 'Area polygon (GEOMETRY, WGS84, simplified ~1 km) from OCHA COD boundaries'
+) COMMENT 'Admin-1 polygons for map layers (OCHA COD boundaries)'
+AS SELECT b.admin1_code, b.admin1_name, {GEOM} FROM gold.admin1_boundaries b
 """)
 
 spark.sql(f"""
@@ -200,5 +209,6 @@ display(spark.sql("""SELECT country, area, outlook, round(onset_risk_3m, 2) AS r
 display(spark.sql("SELECT first_warning, count(*) AS onsets FROM gold.dash_onset_events GROUP BY ALL ORDER BY 1"))
 missing = spark.sql("SELECT area FROM gold.dash_risk_map WHERE latitude IS NULL").toPandas()
 print("areas without map coordinates:", list(missing.area) or "none")
-no_shape = spark.sql("SELECT area FROM gold.dash_risk_map WHERE geometry IS NULL").toPandas()
+no_shape = spark.sql("SELECT r.area FROM gold.dash_risk_map r LEFT JOIN gold.dash_area_shapes s USING (admin1_code) "
+                     "WHERE s.geometry IS NULL").toPandas()
 print("areas without a map shape:", list(no_shape.area) or "none")

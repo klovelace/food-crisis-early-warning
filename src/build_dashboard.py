@@ -94,8 +94,9 @@ ABOUT = [
 ]
 LEAD_NOTE = [
     "**Lead** = months between the first warning and the onset (the FEWS NET analysis that first found the area in "
-    "Phase 3+). The model is scored up to 9 months ahead; FEWS NET projections reach about 8 months at most, so "
-    "the longest leads favour the model by construction. 'Neither' onsets were missed by both."
+    "Phase 3+). In this benchmark every FEWS NET warning came 4 months before the onset (the projection we compare "
+    "against), while the model is scored up to 9 months ahead, so leads longer than 4 months favour the model by "
+    "construction. 'Neither' onsets were missed by both."
 ]
 
 page1 = [
@@ -130,17 +131,17 @@ page2 = [
             "encodings": {"x": {"fieldName": "measure(count)", "scale": {"type": "quantitative"},
                                 "axis": {"title": "Onsets"}},
                           "y": {"fieldName": "country", "scale": {"type": "categorical"}, "axis": {"title": ""}},
-                          "color": colors("first_warning", WARN_COLORS)}}, (0, 0, 6, 6)),
-    widget("heatmap_lead_matrix", ONS, ["fewsnet_lead_or_0", "model_lead_or_0", "measure(count)"],
-           {"frame": frame("Lead-time matrix", "Months of warning before each onset; 0 = never warned. "
-                                               "Above the diagonal = model earlier."),
-            "version": 3, "widgetType": "heatmap",
-            "encodings": {"x": {"fieldName": "fewsnet_lead_or_0", "scale": {"type": "categorical"},
-                                "axis": {"title": "FEWS NET lead (months)"}},
-                          "y": {"fieldName": "model_lead_or_0", "scale": {"type": "categorical"},
+                          "color": {**colors("first_warning", WARN_COLORS), "legend": {"title": "Who warned first"}}}},
+           (0, 0, 6, 6)),
+    widget("bar_model_lead", ONS, ["model_lead_months", "first_warning", "measure(count)"],
+           {"frame": frame("How early the model warned", "Onsets the model caught, by months of warning"),
+            "version": 3, "mark": {"layout": "stack"}, "widgetType": "bar",
+            "encodings": {"x": {"fieldName": "model_lead_months", "scale": {"type": "categorical"},
                                 "axis": {"title": "Model lead (months)"}},
-                          "color": {"fieldName": "measure(count)", "scale": {"type": "quantitative"}}}},
-           (6, 0, 6, 6)),
+                          "y": {"fieldName": "measure(count)", "scale": {"type": "quantitative"},
+                                "axis": {"title": "Onsets"}},
+                          "color": {**colors("first_warning", WARN_COLORS), "legend": {"title": "Who warned first"}}}},
+           (6, 0, 6, 6), filters=["`model_lead_months` IS NOT NULL"]),
     widget("bar_head_start", ONS, ["head_start_months", "first_warning", "measure(count)"],
            {"frame": frame("When both warned: who was earlier", "Right of 0 = model warned earlier (months)"),
             "version": 3, "mark": {"layout": "stack"}, "widgetType": "bar",
@@ -148,7 +149,7 @@ page2 = [
                                 "axis": {"title": "Model head start (months)"}},
                           "y": {"fieldName": "measure(count)", "scale": {"type": "quantitative"},
                                 "axis": {"title": "Onsets"}},
-                          "color": colors("first_warning", WARN_COLORS)}},
+                          "color": {**colors("first_warning", WARN_COLORS), "legend": {"title": "Who warned first"}}}},
            (0, 6, 6, 5), filters=["`who_warned` = 'both'"]),
     widget("bar_watchlist_skill", SKILL, ["watchlist", "horizon_months", "avg(hit_rate)"],
            {"frame": frame("Watchlist hit rate", "Share of watchlisted areas that moved into Phase 3+"),
