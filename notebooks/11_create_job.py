@@ -39,13 +39,14 @@ job_name = dbutils.widgets.get("job_name")
 catalog = dbutils.widgets.get("catalog")
 nb_dir = os.getcwd().removeprefix("/Workspace")          # this Git folder's notebooks/ directory
 
+dbutils.widgets.text("pipeline_id", "", "Pipeline ID (from its URL; blank = look up by name)")
 pipe_name = dbutils.widgets.get("pipeline_name")
-pipes = list(w.pipelines.list_pipelines(filter=f"name LIKE '{pipe_name}'"))
-if len(pipes) != 1:   # fall back to the full listing (filter support varies by workspace)
-    allp = list(w.pipelines.list_pipelines())
-    pipes = [p for p in allp if (p.name or "").strip() == pipe_name]
-    assert len(pipes) == 1, f"expected one pipeline named {pipe_name}; visible: {[(p.name, p.pipeline_id) for p in allp]}"
-pipeline_id = pipes[0].pipeline_id
+pipeline_id = dbutils.widgets.get("pipeline_id").strip()
+if not pipeline_id:   # on Free Edition serverless the pipelines list can come back empty: then paste the ID
+    pipes = [p for p in w.pipelines.list_pipelines() if (p.name or "").strip() == pipe_name]
+    assert len(pipes) == 1, (f"could not find pipeline {pipe_name}; open it under Jobs & Pipelines and paste the "
+                             "ID from its URL (/pipelines/<id>) into the pipeline_id widget")
+    pipeline_id = pipes[0].pipeline_id
 print("pipeline:", pipe_name, pipeline_id)
 
 

@@ -105,7 +105,7 @@ Open-data food-crisis early-warning model for Somalia, Ethiopia, Kenya and South
 
 ## 3. Scheduled Job (monthly refresh)
 
-**Job as code:** run `notebooks/11_create_job` (optional widget `hapi_app_id`; leave it blank to skip task 1). It creates or updates the Job below; re-running it never makes a duplicate. The manual steps build the same thing by hand.
+**Job as code:** run `notebooks/11_create_job` (widgets: `hapi_app_id`, blank to skip task 1; `pipeline_id`, from the pipeline URL, because the pipelines list can come back empty on Free Edition). It creates or updates the Job below; re-running it never makes a duplicate. The manual steps build the same thing by hand.
 
 **Jobs & Pipelines → Create → Job**, named `early_warning_monthly`. Add these tasks in order, each depending on the one before:
 
