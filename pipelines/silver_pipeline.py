@@ -304,7 +304,16 @@ def conflict_country_month():
 
 # COMMAND ----------
 
-if spark.catalog.tableExists(f"{B}.idps"):
+def _table_exists(name):
+    """spark.catalog.tableExists is blocked inside pipelines; resolving the schema (no data read) works."""
+    try:
+        spark.read.table(name).schema
+        return True
+    except Exception:
+        return False
+
+
+if _table_exists(f"{B}.idps"):
     @dlt.table(comment="Internally displaced people per admin-1 × month (IOM DTM via HDX HAPI): latest reporting round "
                        "per operation, summed over districts; month = one month after the reference period ends")
     @dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")

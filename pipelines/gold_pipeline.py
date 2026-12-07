@@ -28,6 +28,15 @@ SPINE_START = "2011-01-01"
 
 # COMMAND ----------
 
+def _table_exists(name):
+    """spark.catalog.tableExists is blocked inside pipelines; resolving the schema (no data read) works."""
+    try:
+        spark.read.table(name).schema
+        return True
+    except Exception:
+        return False
+
+
 def _current():
     """FEWS NET current-situation classifications, one row per admin-1 × analysis month (latest report wins)."""
     c = dlt.read("fewsnet_admin1").where(F.col("scenario") == "current")
@@ -157,7 +166,7 @@ def features_admin1_month():
           .drop("events_total", "fatalities_political_violence", "_c_end", "_c_cov"))
 
     # --- Displacement (IOM DTM via HAPI, optional): latest known IDP count, carried forward up to 12 months ---
-    if spark.catalog.tableExists(f"{spark.conf.get('catalog', 'early_warning')}.bronze.idps"):
+    if _table_exists(f"{spark.conf.get('catalog', 'early_warning')}.bronze.idps"):
         d = dlt.read("idps_admin1_month").select("admin1_code", "month", "idps")
         s = (s.join(d, ["admin1_code", "month"], "left")
               .withColumn("_idp_known", F.last("idps", ignorenulls=True).over(by_area.rowsBetween(-11, 0)))
