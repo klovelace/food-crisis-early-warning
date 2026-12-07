@@ -15,12 +15,30 @@ Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into
 | Question | Answer |
 |---|---|
 | Does the model beat "no change" on every area? | **No.** Persistence wins on all rows (accuracy .848 vs .825): most areas stay in the phase they are in. The useful question is *onset*. |
-| Can it rank where onsets will happen? | Onset PR-AUC about **0.39–0.42**, roughly **3× the base rate**. Adding vegetation (NDVI) did not help: an honest null result. |
+| Can it rank where onsets will happen? | Onset PR-AUC about **0.39**, roughly **3× the base rate**. Adding vegetation (NDVI) did not help, and neither did the expansion below: two honest null results. |
 | How often is the watchlist right? | Of areas on the top-10% watchlist, **39.7%** moved into Phase 3+ within 3 months (**3.0× chance**) and **37.3%** within 6 months (**2.6×**). |
-| How does it compare with FEWS NET? | On the same rows with the same number of flags, FEWS NET is more precise (**.595 vs .418**). The model does not replace field analysis. |
-| Does it add anything FEWS NET did not? | Of **247 onsets**, the model watchlisted **48%** (34% six or more months ahead); FEWS NET projected **28%**. **80 onsets (32%) were caught by the model only.** When both warned (39), the model was first 23 times, the same month 15 times, later once. |
 
-**Read with care:** every FEWS NET warning in this benchmark came exactly 4 months before the onset, while the model is scored up to 9 months ahead, so the longest leads favour the model by construction. 98 onsets (40%) were missed by both.
+### Fair head-to-head with FEWS NET ([notebook 12](notebooks/12_fair_backtest.py))
+
+Same rows, same 3-month horizon, and each month the model may flag only as many areas as FEWS NET flagged (232 flags over 36 issue months, 1,994 onset-eligible rows). 95% intervals from a block bootstrap over issue months.
+
+| Scored against | Who | Precision | Recall | False alarms per hit |
+|---|---|---|---|---|
+| FEWS NET's own later analyses | FEWS NET projection | **.595** | **.539** | 0.68 |
+| | Model, same budget | .418 | .379 | 1.39 |
+| | difference (model − FEWS NET) | −.26 to −.10 | −.25 to −.08 | |
+| | Both lists together (2× budget) | .454 | .613 | 1.20 |
+| Independent IPC analyses (2021+, 280 shared rows) | FEWS NET projection | .333 | .619 | |
+| | Model, same budget | .321 | .595 | |
+
+- **On equal terms FEWS NET is clearly better** when graded on its own analyses. Of 128 onsets with a FEWS NET projection on file: both caught 41, FEWS NET only 28, **model only 12**, neither 47. Reading both lists adds 19 onsets for 114 extra flags.
+- **Against independent IPC analyses the gap disappears** (.32 vs .33 precision on the same rows and budget). Part of FEWS NET's edge may come from being graded on its own classifications. The IPC sample is small (280 rows, 2021+), so treat this as a lead, not a finding.
+- **Six months ahead there is nothing to compare with:** FEWS NET had no projection on file reaching *t + 6* in this benchmark. Earlier "model-only" counts (80 of 247 onsets) compared the model's 3–9-month watchlist with FEWS NET's 4-month projections; that is not a like-for-like test and is no longer quoted.
+
+### What the expansion added
+
+- **Name matching:** FEWS NET names were already fully matched. HDX HAPI files all former-SNNPR zones under one region code; the pipeline now re-assigns them to Central, South, South West Ethiopia and Sidama by zone name. It also revealed that **HAPI's ACLED series has zero events for every former-SNNPR zone, 2015–2026**, a source gap that only ACLED's own API could fill.
+- **New signals:** IOM DTM displacement (via HAPI), violence against civilians, fatality escalation. **No gain:** PR-AUC .388 → .389 at 3 months and .383 → .365 at 6 months; the Tigray, Afar and Amhara onsets of 2020–22 were still missed (1 of 6 and 2 of 8 watchlisted, unchanged). The registered models remain base + NDVI.
 
 ### Case studies
 
@@ -29,11 +47,13 @@ Forecasts which areas of Somalia, Ethiopia, Kenya and South Sudan will move into
 
 ![Track record: who warned first, lead times, watchlist hit rate, Turkana history](docs/dashboard_track_record.png)
 
+*The dashboard's "who warned first" charts credit any watchlist appearance 3–9 months ahead against FEWS NET's 4-month projections. For the like-for-like comparison, use the notebook 12 table above.*
+
 ### Limits
 
 - **Admin-1 only:** one label per region hides district-level crises; Phase 3+ means at least 20% of FEWS NET units in the region.
 - **Labels are FEWS NET's own analyses:** the model learns to anticipate FEWS NET, not ground truth.
-- **Conflict and access shocks** are poorly captured (see Ethiopia).
+- **Conflict and access shocks** are poorly captured (see Ethiopia); adding displacement and conflict-escalation features did not change that, and HAPI's ACLED series is empty for the former SNNPR zones.
 - **Some inputs refresh from a laptop:** the FEWS NET, rainfall and NDVI snapshots are uploaded by hand (`src/*_snapshot.py`); the monthly Job runs everything after that.
 
 ## Architecture
@@ -75,6 +95,7 @@ flowchart LR
 | Auto Loader | `03_bronze_autoloader` |
 | Lakeflow declarative pipeline with expectations | `pipelines/silver_pipeline.py`, `pipelines/gold_pipeline.py` |
 | MLflow tracking, Unity Catalog models | `06_models`, `07_onset_models` |
+| Fair head-to-head backtest (matched budget, bootstrap, IPC labels) | `12_fair_backtest` |
 | AI/BI dashboard, as code | `src/build_dashboard.py`, `10_deploy_dashboard` |
 | Genie space with trusted SQL | `docs/DASHBOARD.md` section 2 |
 | Jobs (serverless, scheduled), as code | `11_create_job` |
@@ -113,6 +134,7 @@ notebooks/08_backtest_case_studies.py  watchlist skill, lead time per onset vs F
 notebooks/09_dashboard_views.py  documented gold.dash_* views for the AI/BI dashboard and Genie
 notebooks/10_deploy_dashboard.py push dashboards/early_warning.lvdash.json to the workspace and publish
 notebooks/11_create_job.py    monthly refresh Job as code (6 serverless tasks, 25th of each month)
+notebooks/12_fair_backtest.py  fair head-to-head vs FEWS NET, independent IPC check, expansion ablation
 data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
 data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
