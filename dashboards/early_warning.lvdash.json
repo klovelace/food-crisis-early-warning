@@ -1,0 +1,1146 @@
+{
+  "datasets": [
+    {
+      "name": "3d825c3a",
+      "displayName": "dash_risk_map",
+      "config": {
+        "version": "1.1",
+        "source": "early_warning.gold.dash_risk_map",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "displayName": "Count"
+          },
+          {
+            "name": "phase3plus_now",
+            "expr": "SUM(in_phase3plus_now)",
+            "displayName": "In Phase 3+ now"
+          },
+          {
+            "name": "watchlist_3m",
+            "expr": "SUM(on_watchlist_3m)",
+            "displayName": "Watchlist: 3 months"
+          },
+          {
+            "name": "watchlist_6m",
+            "expr": "SUM(on_watchlist_6m)",
+            "displayName": "Watchlist: 6 months"
+          }
+        ]
+      }
+    },
+    {
+      "name": "f5000603",
+      "displayName": "dash_area_history",
+      "config": {
+        "version": "1.1",
+        "source": "early_warning.gold.dash_area_history",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cc4e8b4b",
+      "displayName": "dash_watchlist_skill",
+      "config": {
+        "version": "1.1",
+        "source": "early_warning.gold.dash_watchlist_skill",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "992d1aab",
+      "displayName": "dash_onset_events",
+      "config": {
+        "version": "1.1",
+        "source": "early_warning.gold.dash_onset_events",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "displayName": "Count"
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "164638ea",
+      "displayName": "Outlook now",
+      "layout": [
+        {
+          "widget": {
+            "name": "counter_phase3plus_now",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "3d825c3a",
+                  "fields": [
+                    {
+                      "name": "measure(phase3plus_now)",
+                      "expression": "MEASURE(`phase3plus_now`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "In Phase 3+ now"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(phase3plus_now)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_watchlist_3m",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "3d825c3a",
+                  "fields": [
+                    {
+                      "name": "measure(watchlist_3m)",
+                      "expression": "MEASURE(`watchlist_3m`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Watchlist: 3 months"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(watchlist_3m)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_watchlist_6m",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "3d825c3a",
+                  "fields": [
+                    {
+                      "name": "measure(watchlist_6m)",
+                      "expression": "MEASURE(`watchlist_6m`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Watchlist: 6 months"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(watchlist_6m)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_country",
+            "queries": [
+              {
+                "name": "filter_filter_country",
+                "query": {
+                  "datasetName": "3d825c3a",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "country_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Country"
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "country",
+                    "queryName": "filter_filter_country"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "text_about",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Watchlist** = the 10% of areas not yet in IPC Phase 3+ with the highest model risk of being in Phase 3+ at FEWS NET's analysis about 3 or 6 months out. In the 2019–2025 backtest, about 4 in 10 watchlisted areas really moved into Phase 3+ (3× chance). ",
+                "Open data only (CHIRPS rainfall, MODIS NDVI, ACLED conflict, WFP prices). It complements FEWS NET and does not replace it."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "map_area_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "3d825c3a",
+                  "fields": [
+                    {
+                      "name": "outlook",
+                      "expression": "`outlook`"
+                    },
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    },
+                    {
+                      "name": "area",
+                      "expression": "`area`"
+                    },
+                    {
+                      "name": "onset_risk_3m",
+                      "expression": "`onset_risk_3m`"
+                    },
+                    {
+                      "name": "onset_risk_6m",
+                      "expression": "`onset_risk_6m`"
+                    },
+                    {
+                      "name": "rain_3m_anomaly_pct",
+                      "expression": "`rain_3m_anomaly_pct`"
+                    },
+                    {
+                      "name": "vegetation_anomaly_pct",
+                      "expression": "`vegetation_anomaly_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Outlook by area"
+              },
+              "version": 2,
+              "widgetType": "symbol-map",
+              "encodings": {
+                "coordinates": {
+                  "coordinateType": "longitude-latitude",
+                  "latitude": {
+                    "fieldName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude"
+                  }
+                },
+                "color": {
+                  "fieldName": "outlook",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "1 In Phase 3+ now",
+                        "color": "#E67800"
+                      },
+                      {
+                        "value": "2 Watchlist: 3 months",
+                        "color": "#6A3D9A"
+                      },
+                      {
+                        "value": "3 Watchlist: 6 months",
+                        "color": "#B9A3D6"
+                      },
+                      {
+                        "value": "4 Not on watchlist",
+                        "color": "#E0E0E0"
+                      }
+                    ]
+                  }
+                },
+                "extra": [
+                  {
+                    "fieldName": "area"
+                  },
+                  {
+                    "fieldName": "onset_risk_3m"
+                  },
+                  {
+                    "fieldName": "onset_risk_6m"
+                  },
+                  {
+                    "fieldName": "rain_3m_anomaly_pct"
+                  },
+                  {
+                    "fieldName": "vegetation_anomaly_pct"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 12
+          }
+        },
+        {
+          "widget": {
+            "name": "table_top_risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "3d825c3a",
+                  "fields": [
+                    {
+                      "name": "watchlist_rank_6m",
+                      "expression": "`watchlist_rank_6m`"
+                    },
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "area",
+                      "expression": "`area`"
+                    },
+                    {
+                      "name": "outlook",
+                      "expression": "`outlook`"
+                    },
+                    {
+                      "name": "onset_risk_6m",
+                      "expression": "`onset_risk_6m`"
+                    },
+                    {
+                      "name": "onset_risk_3m",
+                      "expression": "`onset_risk_3m`"
+                    },
+                    {
+                      "name": "rain_3m_anomaly_pct",
+                      "expression": "`rain_3m_anomaly_pct`"
+                    },
+                    {
+                      "name": "vegetation_anomaly_pct",
+                      "expression": "`vegetation_anomaly_pct`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "filters": [
+                    {
+                      "expression": "`watchlist_rank_6m` <= 15"
+                    }
+                  ],
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "`watchlist_rank_6m`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 15 areas by 6-month onset risk"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "watchlist_rank_6m",
+                    "displayName": "#"
+                  },
+                  {
+                    "fieldName": "country",
+                    "displayName": "Country"
+                  },
+                  {
+                    "fieldName": "area",
+                    "displayName": "Area"
+                  },
+                  {
+                    "fieldName": "outlook",
+                    "displayName": "Outlook"
+                  },
+                  {
+                    "fieldName": "onset_risk_6m",
+                    "displayName": "6-mo risk"
+                  },
+                  {
+                    "fieldName": "onset_risk_3m",
+                    "displayName": "3-mo risk"
+                  },
+                  {
+                    "fieldName": "rain_3m_anomaly_pct",
+                    "displayName": "Rain % avg"
+                  },
+                  {
+                    "fieldName": "vegetation_anomaly_pct",
+                    "displayName": "NDVI % avg"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 12
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "2402738c",
+      "displayName": "Track record 2019–2025",
+      "layout": [
+        {
+          "widget": {
+            "name": "bar_first_warning_country",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "992d1aab",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "first_warning",
+                      "expression": "`first_warning`"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Who warned first, by country",
+                "showDescription": true,
+                "description": "247 onsets into Phase 3+, 2019–2025"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "stack"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "measure(count)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Onsets"
+                  }
+                },
+                "y": {
+                  "fieldName": "country",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "axis": {
+                    "title": ""
+                  }
+                },
+                "color": {
+                  "fieldName": "first_warning",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "1 Model only",
+                        "color": "#08519C"
+                      },
+                      {
+                        "value": "2 Both, model first",
+                        "color": "#6BAED6"
+                      },
+                      {
+                        "value": "3 Both, same month",
+                        "color": "#BDBDBD"
+                      },
+                      {
+                        "value": "4 Both, FEWS NET first",
+                        "color": "#FDAE6B"
+                      },
+                      {
+                        "value": "5 FEWS NET only",
+                        "color": "#D94801"
+                      },
+                      {
+                        "value": "6 Neither",
+                        "color": "#525252"
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "heatmap_lead_matrix",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "992d1aab",
+                  "fields": [
+                    {
+                      "name": "fewsnet_lead_or_0",
+                      "expression": "`fewsnet_lead_or_0`"
+                    },
+                    {
+                      "name": "model_lead_or_0",
+                      "expression": "`model_lead_or_0`"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Lead-time matrix",
+                "showDescription": true,
+                "description": "Months of warning before each onset; 0 = never warned. Above the diagonal = model earlier."
+              },
+              "version": 3,
+              "widgetType": "heatmap",
+              "encodings": {
+                "x": {
+                  "fieldName": "fewsnet_lead_or_0",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "axis": {
+                    "title": "FEWS NET lead (months)"
+                  }
+                },
+                "y": {
+                  "fieldName": "model_lead_or_0",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "axis": {
+                    "title": "Model lead (months)"
+                  }
+                },
+                "color": {
+                  "fieldName": "measure(count)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_head_start",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "992d1aab",
+                  "fields": [
+                    {
+                      "name": "head_start_months",
+                      "expression": "`head_start_months`"
+                    },
+                    {
+                      "name": "first_warning",
+                      "expression": "`first_warning`"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "filters": [
+                    {
+                      "expression": "`who_warned` = 'both'"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "When both warned: who was earlier",
+                "showDescription": true,
+                "description": "Right of 0 = model warned earlier (months)"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "stack"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "head_start_months",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "axis": {
+                    "title": "Model head start (months)"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(count)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Onsets"
+                  }
+                },
+                "color": {
+                  "fieldName": "first_warning",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "1 Model only",
+                        "color": "#08519C"
+                      },
+                      {
+                        "value": "2 Both, model first",
+                        "color": "#6BAED6"
+                      },
+                      {
+                        "value": "3 Both, same month",
+                        "color": "#BDBDBD"
+                      },
+                      {
+                        "value": "4 Both, FEWS NET first",
+                        "color": "#FDAE6B"
+                      },
+                      {
+                        "value": "5 FEWS NET only",
+                        "color": "#D94801"
+                      },
+                      {
+                        "value": "6 Neither",
+                        "color": "#525252"
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_watchlist_skill",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cc4e8b4b",
+                  "fields": [
+                    {
+                      "name": "watchlist",
+                      "expression": "`watchlist`"
+                    },
+                    {
+                      "name": "horizon_months",
+                      "expression": "`horizon_months`"
+                    },
+                    {
+                      "name": "avg(hit_rate)",
+                      "expression": "AVG(`hit_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Watchlist hit rate",
+                "showDescription": true,
+                "description": "Share of watchlisted areas that moved into Phase 3+"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "avg(hit_rate)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent"
+                  },
+                  "axis": {
+                    "title": "Hit rate"
+                  }
+                },
+                "y": {
+                  "fieldName": "watchlist",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "axis": {
+                    "title": ""
+                  }
+                },
+                "color": {
+                  "fieldName": "horizon_months",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "legend": {
+                    "title": "Horizon (months)"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "text_lead_note",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Lead** = months between the first warning and the onset (the FEWS NET analysis that first found the area in Phase 3+). The model is scored up to 9 months ahead; FEWS NET projections reach about 8 months at most, so the longest leads favour the model by construction. 'Neither' onsets were missed by both."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_area",
+            "queries": [
+              {
+                "name": "filter_filter_area",
+                "query": {
+                  "datasetName": "f5000603",
+                  "fields": [
+                    {
+                      "name": "area",
+                      "expression": "`area`"
+                    },
+                    {
+                      "name": "area_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Area"
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "area",
+                    "queryName": "filter_filter_area"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "Turkana"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "line_area_history",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f5000603",
+                  "fields": [
+                    {
+                      "name": "month",
+                      "expression": "`month`"
+                    },
+                    {
+                      "name": "avg(share_units_phase3plus)",
+                      "expression": "AVG(`share_units_phase3plus`)"
+                    },
+                    {
+                      "name": "avg(onset_risk_6m)",
+                      "expression": "AVG(`onset_risk_6m`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Area history: Phase 3+ share vs 6-month onset risk",
+                "showDescription": true,
+                "description": "Risk is out of sample and shown only while the area is not in Phase 3+"
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "month",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "axis": {
+                    "title": ""
+                  }
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "avg(share_units_phase3plus)",
+                      "displayName": "Phase 3+ share"
+                    },
+                    {
+                      "fieldName": "avg(onset_risk_6m)",
+                      "displayName": "Onset risk (6 mo)"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Share / probability"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 13,
+            "width": 9,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "table_onset_events",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "992d1aab",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "area",
+                      "expression": "`area`"
+                    },
+                    {
+                      "name": "onset_month",
+                      "expression": "`onset_month`"
+                    },
+                    {
+                      "name": "first_warning",
+                      "expression": "`first_warning`"
+                    },
+                    {
+                      "name": "model_lead_months",
+                      "expression": "`model_lead_months`"
+                    },
+                    {
+                      "name": "fewsnet_lead_months",
+                      "expression": "`fewsnet_lead_months`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "`onset_month`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Onset events"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "country",
+                    "displayName": "Country"
+                  },
+                  {
+                    "fieldName": "area",
+                    "displayName": "Area"
+                  },
+                  {
+                    "fieldName": "onset_month",
+                    "displayName": "Onset month"
+                  },
+                  {
+                    "fieldName": "first_warning",
+                    "displayName": "Who warned first"
+                  },
+                  {
+                    "fieldName": "model_lead_months",
+                    "displayName": "Model lead (months)"
+                  },
+                  {
+                    "fieldName": "fewsnet_lead_months",
+                    "displayName": "FEWS NET lead (months)"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 19,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
