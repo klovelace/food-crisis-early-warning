@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 11 · Create (or update) the monthly refresh Job
 # MAGIC Job as code: six tasks on serverless compute, each depending on the one before, scheduled for the 25th of
