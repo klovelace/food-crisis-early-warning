@@ -122,4 +122,6 @@ Open-data food-crisis early-warning model for Somalia, Ethiopia, Kenya and South
 - Schedule: monthly, on the 25th (CHIRPS and NDVI for the month are out by then).
 - Notifications: email on failure.
 
+**Test run (Dec 2026):** created by `11_create_job` without task 1 (HAPI data still arrives by the laptop route); the five tasks ran in 7 min on serverless (bronze 1m33s, silver_gold 1m31s, gold_checks 24s, score 2m56s, views 33s). Screenshot: `docs/job_graph.png`.
+
 **Known limit:** the FEWS NET, rainfall and NDVI snapshots are still refreshed from a laptop (`src/*_snapshot.py`, then upload). Moving them into task 1 is a buffer-day item.
