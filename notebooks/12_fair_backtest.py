@@ -78,12 +78,14 @@ def metrics(y, flag):
 
 def boot_diff(d, ycol, a, b, stat):
     """95% interval for stat(a) - stat(b), resampling whole issue months (keeps within-month correlation)."""
-    months = d["month"].unique()
-    groups = {m: g for m, g in d.groupby("month")}
+    d = d.reset_index(drop=True)
+    codes = pd.factorize(d["month"])[0]
+    idx = [np.flatnonzero(codes == k) for k in range(codes.max() + 1)]
+    y, fa, fb = d[ycol].to_numpy(int), d[a].to_numpy(int), d[b].to_numpy(int)
     out = []
     for _ in range(N_BOOT):
-        s = pd.concat([groups[m] for m in RNG.choice(months, len(months), replace=True)])
-        out.append(metrics(s[ycol], s[a])[stat] - metrics(s[ycol], s[b])[stat])
+        take = np.concatenate([idx[k] for k in RNG.integers(0, len(idx), len(idx))])
+        out.append(metrics(y[take], fa[take])[stat] - metrics(y[take], fb[take])[stat])
     out = np.array(out, float)
     return np.nanpercentile(out, 2.5), np.nanpercentile(out, 97.5)
 
@@ -95,9 +97,12 @@ def boot_diff(d, ycol, a, b, stat):
 
 summary, rows = [], []
 for h in sorted(allp.horizon_months.unique()):
-    d = pick(h).dropna(subset=["bench_phase3plus"])
-    d["bench_phase3plus"] = d["bench_phase3plus"].astype(int)
+    d = pick(h)
+    d = d[d["bench_phase3plus"].notna()].copy()
+    assert len(d), f"horizon {h}: no rows with a FEWS NET projection (check gold.backtest_onset_all.bench_phase3plus)"
+    d["bench_phase3plus"] = d["bench_phase3plus"].astype(float).astype(int)
     d = matched_flags(d)
+    print(f"horizon {h}: {len(d):,} rows with a FEWS NET projection, {d.month.nunique()} issue months")
     tag = "{} ({})".format(*best[best.horizon_months == h][["model", "feature_set"]].iloc[0])
     m_fn, m_mo = metrics(d.y, d.bench_phase3plus), metrics(d.y, d.model_flag)
     lo_p, hi_p = boot_diff(d, "y", "model_flag", "bench_phase3plus", "precision")
@@ -123,8 +128,9 @@ display(pd.DataFrame(rows).round(3))
 
 ev_rows = []
 for h in sorted(allp.horizon_months.unique()):
-    d = matched_flags(pick(h).dropna(subset=["bench_phase3plus"]).assign(
-        bench_phase3plus=lambda x: x.bench_phase3plus.astype(int)))
+    d = pick(h)
+    d = matched_flags(d[d["bench_phase3plus"].notna()].assign(
+        bench_phase3plus=lambda x: x.bench_phase3plus.astype(float).astype(int)))
     ev = (d[d.y == 1].groupby(["location_code", "admin1_code", "admin1_name", "label_month"])
             .agg(fewsnet=("bench_phase3plus", "max"), model=("model_flag", "max")).reset_index())
     ev["who"] = np.select([(ev.model == 1) & (ev.fewsnet == 0), (ev.model == 1) & (ev.fewsnet == 1),
@@ -184,7 +190,8 @@ for h in sorted(allp.horizon_months.unique()):
     wl = metrics(j.ipc_y, j.watch_10)
     r.update({"watchlist_precision_vs_ipc": wl["precision"], "watchlist_lift_vs_ipc": wl["precision"] / base if base else np.nan,
               "watchlist_alerts": wl["alerts"]})
-    f = matched_flags(j.dropna(subset=["bench_phase3plus"]).assign(bench_phase3plus=lambda x: x.bench_phase3plus.astype(int)))
+    f = j[j["bench_phase3plus"].notna()]
+    f = matched_flags(f.assign(bench_phase3plus=lambda x: x.bench_phase3plus.astype(float).astype(int))) if len(f) else f
     if len(f):
         mf, mm = metrics(f.ipc_y, f.bench_phase3plus), metrics(f.ipc_y, f.model_flag)
         r.update({"same_rows_n": len(f), "fewsnet_precision_vs_ipc": mf["precision"], "fewsnet_recall_vs_ipc": mf["recall"],
