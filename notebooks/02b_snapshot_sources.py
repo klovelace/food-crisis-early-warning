@@ -14,6 +14,7 @@
 # COMMAND ----------
 
 import os
+import shutil
 import sys
 import time
 
@@ -32,14 +33,17 @@ pick = [(cc, v[0]) for cc, v in COUNTRIES.items() if want in ("", "ALL") or v[0]
 src = dbutils.widgets.get("sources")
 landing = f"/Volumes/{catalog}/bronze/landing"
 
-JOBS = {
-    "fewsnet": (lambda cc, iso3: fewsnet_snapshot.snapshot(cc, f"{landing}/fewsnet"),
-                lambda cc, iso3: f"{landing}/fewsnet/fewsnet_ipc_{cc}.csv"),
-    "rainfall": (lambda cc, iso3: rainfall_snapshot.snapshot(iso3, f"{landing}/rainfall_hdx"),
-                 lambda cc, iso3: f"{landing}/rainfall_hdx/rainfall_{iso3}.csv"),
-    "ndvi": (lambda cc, iso3: ndvi_snapshot.snapshot(iso3, f"{landing}/ndvi_hdx"),
-             lambda cc, iso3: f"{landing}/ndvi_hdx/ndvi_{iso3}.csv"),
-}
+SNAP = {"fewsnet": (lambda cc, iso3, d: fewsnet_snapshot.snapshot(cc, d), "fewsnet", "fewsnet_ipc_{cc}.csv"),
+        "rainfall": (lambda cc, iso3, d: rainfall_snapshot.snapshot(iso3, d), "rainfall_hdx", "rainfall_{iso3}.csv"),
+        "ndvi": (lambda cc, iso3, d: ndvi_snapshot.snapshot(iso3, d), "ndvi_hdx", "ndvi_{iso3}.csv")}
+JOBS = {k: (None, lambda cc, iso3, f=folder, fn=fname: f"{landing}/{f}/{fn.format(cc=cc, iso3=iso3)}")
+        for k, (_, folder, fname) in SNAP.items()}
+
+
+def run_local(name, cc, iso3, tmp_dir):
+    return SNAP[name][0](cc, iso3, tmp_dir)
+
+
 print(f"{len(pick)} countries:", ", ".join(i for _, i in pick))
 
 # COMMAND ----------
@@ -54,13 +58,18 @@ for name, (run, path) in JOBS.items():
             summary.append((name, iso3, "exists", None, 0.0))
             continue
         t0 = time.time()
+        tmp_dir = f"/tmp/snap_{name}"
+        tmp = os.path.join(tmp_dir, os.path.basename(target))
         try:
-            n = run(cc, iso3)
+            # write locally, then copy: an error or an interrupt never leaves a half-written file in the Volume
+            n = run_local(name, cc, iso3, tmp_dir)
+            shutil.copyfile(tmp, target)
             status = "written"
         except Exception as e:  # noqa: BLE001 - record and carry on with the other countries
-            if os.path.exists(target):
-                os.remove(target)   # never leave a half-written file for Auto Loader to pick up
             n, status = None, f"failed: {type(e).__name__}: {str(e)[:150]}"
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
         summary.append((name, iso3, status, n, round(time.time() - t0, 1)))
         print(f"{name:8s} {iso3}: {status} {n if n is not None else ''}")
 

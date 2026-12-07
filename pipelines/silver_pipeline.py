@@ -59,6 +59,17 @@ NAME_OVERRIDES = {
     ("YEM", "amanatalasimah"): "sanaacity", ("YEM", "addhale"): "addali", ("YEM", "aldhale"): "addali",
     # Burundi's 2025 reform merged 18 provinces into 5; old names that are not also a commune name
     ("BDI", "bujumburarural"): "bujumbura", ("BDI", "bujumburamairie"): "bujumbura", ("BDI", "karuzi"): "gitega",
+    # DR Congo: FEWS NET uses English names for some provinces
+    ("COD", "southkivu"): "sudkivu", ("COD", "northkivu"): "nordkivu",
+    ("COD", "southubangi"): "sudubangi", ("COD", "northubangi"): "nordubangi",
+    # Burkina Faso's 2025 reform replaced 13 regions with 17. FEWS NET still uses the old names; each goes to the
+    # new region holding its old capital (approximate: the old region also spans parts of a neighbouring new one)
+    ("BFA", "centrenord"): "koulse", ("BFA", "sahel"): "liptako", ("BFA", "centreest"): "nakambe",
+    ("BFA", "est"): "goulmou", ("BFA", "plateaucentral"): "oubri", ("BFA", "boucledumouhoun"): "bankui",
+    ("BFA", "centreouest"): "nando",
+    # Chad: Ennedi split in 2012 into Ennedi Est and Ouest; the old capital Fada is in Ennedi Ouest.
+    # Left unmatched (2011 only, split regions): Mayo-Kebbi, B.E.T.; Mauritania's Nouakchott (split into three in 2014).
+    ("TCD", "ennedi"): "ennediouest",
 }
 
 # SNNPR (used by FEWS NET until 2023) was split into Sidama (2020), South West Ethiopia (2021),
@@ -78,8 +89,8 @@ SNNPR_ZONES = {
 SNNPR_REGION_CODE = {"centralethiopia": "ET07", "southethiopia": "ET08", "southwestethiopia": "ET11", "sidama": "ET16"}
 
 def norm(col):
-    """lowercase, strip accents/punctuation/spaces and generic words so names line up across sources."""
-    c = F.lower(F.translate(col, "áàâäãéèêëíìîïóòôöõúùûüçñ'’`-/", "aaaaaeeeeiiiiooooouuuucn"))
+    """lowercase (first, so upper-case accents like OUADDAÏ are caught), strip accents/punctuation/spaces and generic words so names line up across sources."""
+    c = F.translate(F.lower(col), "áàâäãéèêëíìîïóòôöõúùûüçñ'’`-/", "aaaaaeeeeiiiiooooouuuucn")
     c = F.regexp_replace(c, r"\b(region|state|county|province)\b", "")
     return F.regexp_replace(c, r"[^a-z]", "")
 
