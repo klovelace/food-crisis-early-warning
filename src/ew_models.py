@@ -97,11 +97,14 @@ def recall_at_precision(y, prob, target: float) -> float:
 
 
 def backtest_onset(df: pd.DataFrame, kind: str, h: int, numeric: list[str], test_years: list[int],
-                   precision_target: float) -> pd.DataFrame:
+                   precision_target: float, holdout: list[str] | None = None) -> pd.DataFrame:
     """Onset model: trained and evaluated on areas NOT in Phase 3+ at issue time.
 
     Returns out-of-sample predictions with three val-chosen thresholds per fold:
     f1 (balanced), acc (conservative, used by the hybrid), prec (matched to a precision target, e.g. FEWS NET's).
+
+    holdout: ISO3 codes never seen in training. The model is trained on the other countries only and tested on
+    these, so the score says how it would do in a country it has no history for (notebook 13).
     """
     y_col, lm_col = f"y_{h}m", f"label_month_{h}m"
     lab = df[df[y_col].notna() & (df.cur_phase3plus == 0)]
@@ -110,6 +113,9 @@ def backtest_onset(df: pd.DataFrame, kind: str, h: int, numeric: list[str], test
     for yr in test_years:
         start = pd.Timestamp(f"{yr}-01-01")
         train, test = lab[lab[lm_col] < start], lab[lab.month.dt.year == yr]
+        if holdout:
+            train = train[~train.location_code.isin(holdout)]
+            test = test[test.location_code.isin(holdout)]
         if test.empty:
             continue
         cut = train.month.max() - pd.DateOffset(months=12)

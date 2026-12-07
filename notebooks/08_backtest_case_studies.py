@@ -36,7 +36,7 @@ for c in ["month", "label_month"]:
 feat["month"] = pd.to_datetime(feat["month"])
 print(f"{len(bt):,} out-of-sample onset-eligible area-months; horizons {sorted(bt.horizon_months.unique())}")
 
-# rank within each issue month and horizon (all four countries on one list)
+# rank within each issue month and horizon (all countries on one list)
 bt["rank_pct"] = bt.groupby(["horizon_months", "month"]).prob.rank(ascending=False, pct=True, method="first")
 for s in WATCHLIST_SHARES:
     bt[f"watch_{int(s * 100)}"] = (bt.rank_pct <= s).astype(int)

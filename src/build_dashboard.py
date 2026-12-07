@@ -102,9 +102,10 @@ FAIR_NOTE = [
 ]
 
 page1 = [
-    counter("counter_phase3plus_now", "phase3plus_now", "In Phase 3+ now", (0, 0, 3, 3)),
-    counter("counter_watchlist_3m", "watchlist_3m", "Watchlist: 3 months", (3, 0, 3, 3)),
-    counter("counter_watchlist_6m", "watchlist_6m", "Watchlist: 6 months", (6, 0, 3, 3)),
+    counter("counter_phase3plus_now", "phase3plus_now", "In Phase 3+ now", (0, 0, 2, 3)),
+    counter("counter_watchlist_3m", "watchlist_3m", "Watchlist: 3 months", (2, 0, 2, 3)),
+    counter("counter_watchlist_6m", "watchlist_6m", "Watchlist: 6 months", (4, 0, 2, 3)),
+    filt("filter_region", RISK, "region", "Region", (6, 0, 3, 3)),
     filt("filter_country", RISK, "country", "Country", (9, 0, 3, 3)),
     text("text_about", ABOUT, (0, 3, 12, 2)),
     widget("map_area_risk", RISK,
@@ -122,8 +123,8 @@ page1 = [
           [("watchlist_rank_6m", "#"), ("country", "Country"), ("area", "Area"), ("outlook", "Outlook"),
            ("onset_risk_6m", "6-mo risk"), ("onset_risk_3m", "3-mo risk"),
            ("rain_3m_anomaly_pct", "Rain % avg"), ("vegetation_anomaly_pct", "NDVI % avg")],
-          "Top 15 areas by 6-month onset risk", (6, 5, 6, 12),
-          filters=["`watchlist_rank_6m` <= 15"], orders=[("watchlist_rank_6m", "ASC")]),
+          "Top 25 areas by 6-month onset risk", (6, 5, 6, 12),
+          filters=["`watchlist_rank_6m` <= 25"], orders=[("watchlist_rank_6m", "ASC")]),
 ]
 
 def fair_bar(name, scored_against, title, pos):

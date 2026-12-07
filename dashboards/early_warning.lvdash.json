@@ -159,7 +159,7 @@
           "position": {
             "x": 0,
             "y": 0,
-            "width": 3,
+            "width": 2,
             "height": 3
           }
         },
@@ -199,9 +199,9 @@
             }
           },
           "position": {
-            "x": 3,
+            "x": 2,
             "y": 0,
-            "width": 3,
+            "width": 2,
             "height": 3
           }
         },
@@ -237,6 +237,52 @@
               },
               "data": {
                 "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_region",
+            "queries": [
+              {
+                "name": "filter_filter_region",
+                "query": {
+                  "datasetName": "3d825c3a",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Region"
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "region",
+                    "queryName": "filter_filter_region"
+                  }
+                ]
               }
             }
           },
@@ -472,7 +518,7 @@
                   "disaggregated": true,
                   "filters": [
                     {
-                      "expression": "`watchlist_rank_6m` <= 15"
+                      "expression": "`watchlist_rank_6m` <= 25"
                     }
                   ],
                   "orders": [
@@ -487,7 +533,7 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Top 15 areas by 6-month onset risk"
+                "title": "Top 25 areas by 6-month onset risk"
               },
               "version": 2,
               "widgetType": "table",

@@ -38,6 +38,27 @@ NAME_OVERRIDES = {
     ("SOM", "banaadir"): "banadir",
     ("SOM", "hiiraan"): "hiraan",
     ("ETH", "benshangulgumuz"): "benishangulgumuz",
+    # Sudan
+    ("SDN", "jazirah"): "ajjazirah", ("SDN", "aljazirah"): "ajjazirah", ("SDN", "qadarif"): "gedaref",
+    ("SDN", "algedaref"): "gedaref", ("SDN", "sinnar"): "sennar",
+    # Mali, Mauritania, Mozambique
+    ("MLI", "tombouctou"): "timbuktu",
+    ("MRT", "hodhechchargui"): "hodhchargui",
+    ("MOZ", "maputocity"): "cidadedemaputo", ("MOZ", "maputocidade"): "cidadedemaputo",
+    # Haiti: FEWS NET uses French department names, COD English
+    ("HTI", "ouest"): "west", ("HTI", "nord"): "north", ("HTI", "sud"): "south", ("HTI", "nordest"): "northeast",
+    ("HTI", "nordouest"): "northwest", ("HTI", "sudest"): "southeast", ("HTI", "grandanse"): "grandeanse",
+    # Afghanistan transliterations
+    ("AFG", "saripul"): "sarepul", ("AFG", "sarepol"): "sarepul", ("AFG", "hilmand"): "helmand",
+    ("AFG", "wardak"): "maidanwardak", ("AFG", "paktia"): "paktya", ("AFG", "urozgan"): "uruzgan",
+    ("AFG", "daikundi"): "daykundi", ("AFG", "panjshir"): "panjsher", ("AFG", "nimruz"): "nimroz",
+    ("AFG", "jowzjan"): "jawzjan",
+    # Yemen transliterations
+    ("YEM", "taizz"): "taiz", ("YEM", "alhudaydah"): "alhodeidah", ("YEM", "almahrah"): "almaharah",
+    ("YEM", "hadramaut"): "hadramawt", ("YEM", "lahij"): "lahj", ("YEM", "adan"): "aden",
+    ("YEM", "amanatalasimah"): "sanaacity", ("YEM", "addhale"): "addali", ("YEM", "aldhale"): "addali",
+    # Burundi's 2025 reform merged 18 provinces into 5; old names that are not also a commune name
+    ("BDI", "bujumburarural"): "bujumbura", ("BDI", "bujumburamairie"): "bujumbura", ("BDI", "karuzi"): "gitega",
 }
 
 # SNNPR (used by FEWS NET until 2023) was split into Sidama (2020), South West Ethiopia (2021),
@@ -64,7 +85,7 @@ def norm(col):
 
 # COMMAND ----------
 
-@dlt.table(comment="COD admin-1 areas for the four countries, with a normalized name for matching")
+@dlt.table(comment="COD admin-1 areas for every country in scope (src/countries.py), with a normalized name for matching")
 @dlt.expect_or_fail("has_code", "admin1_code IS NOT NULL")
 def admin1():
     a = spark.read.table(f"{B}.admin1")
@@ -79,6 +100,7 @@ def admin1():
 
 # COMMAND ----------
 
+# Fallback ISO2 -> ISO3 for the first snapshots; newer snapshot files carry an iso3 column (src/fewsnet_snapshot.py)
 ISO3 = {"SO": "SOM", "ET": "ETH", "KE": "KEN", "SS": "SSD"}
 SCENARIO = {"Current Situation": "current", "Near Term Projection": "near_term", "Medium Term Projection": "medium_term"}
 
@@ -91,14 +113,19 @@ def fewsnet_units():
     scen = F.create_map([F.lit(x) for kv in SCENARIO.items() for x in kv])
     iso = F.create_map([F.lit(x) for kv in ISO3.items() for x in kv])
     snnpr = F.create_map([F.lit(x) for kv in SNNPR_ZONES.items() for x in kv])
-    parts = F.split(F.col("geographic_unit_full_name"), ", ")
+    # DR Congo's country name contains commas ("..., Democratic Republic of the Congo, Congo, The Democratic Republic
+    # of the"); collapse it so the admin-1 name is again the second-to-last part
+    full = F.regexp_replace("geographic_unit_full_name",
+                            r", Democratic Republic of the Congo, Congo, The Democratic Republic of the$", ", DR Congo")
+    parts = F.split(full, ", ")
     f = (
         f.where(F.col("unit_type").isin("fsc_admin", "fsc_admin_lhz"))
         .withColumn("scenario", scen[F.trim("scenario_name")])
         .where(F.col("scenario").isNotNull())
-        .withColumn("location_code", iso[F.col("country_code")])
+        .withColumn("location_code", F.coalesce(F.col("iso3"), iso[F.col("country_code")]))
         .withColumn("fewsnet_admin1", F.element_at(parts, -2))
         .withColumn("fewsnet_admin1_norm", norm(F.col("fewsnet_admin1")))
+        .withColumn("fewsnet_admin2_norm", norm(F.element_at(parts, -3)))
         .withColumn("_zone_region", snnpr[norm(F.element_at(parts, -3))])
         .withColumn("fewsnet_admin1_norm",
                     F.when((F.col("fewsnet_admin1_norm") == "snnpr") & F.col("_zone_region").isNotNull(),
@@ -118,27 +145,55 @@ def fewsnet_units():
     return (
         f.withColumn("_rn", F.row_number().over(w)).where("_rn = 1")
         .select("location_code", "fnid", "geographic_unit_full_name", "fewsnet_admin1", "fewsnet_admin1_norm",
+                "fewsnet_admin2_norm",
                 "scenario", "period_start", "period_end", "reporting_date", "classification_scale", "phase")
     )
 
 # COMMAND ----------
 
+def _admin2_lookup():
+    """Current admin-2 names -> their admin-1, keeping only names that are unique within a country."""
+    a2 = (spark.read.table(f"{B}.admin2").where(F.col("reference_period_end").isNull())
+          .select("location_code", norm(F.col("name")).alias("a2_norm"), F.col("admin1_code").alias("a2_admin1")))
+    uniq = a2.groupBy("location_code", "a2_norm").agg(F.countDistinct("a2_admin1").alias("_n"),
+                                                      F.first("a2_admin1").alias("a2_admin1"))
+    return uniq.where("_n = 1").drop("_n")
+
+
 def _fewsnet_with_pcode():
+    """Match each FEWS NET unit to a current admin-1 p-code, in this order:
+    1. its admin-1 name (second-to-last part of the full name) = a COD admin-1 name;
+    2. the same via NAME_OVERRIDES (spelling differences);
+    3. that name is an admin-2 name (e.g. Uganda and Malawi, where COD admin-1 is a region and FEWS NET's is a
+       district; Burundi after the 2025 reform) -> its admin-1;
+    4. the third-to-last part is an admin-2 name (e.g. Burkina Faso's provinces under its 2025 regions) -> its admin-1.
+    """
     u = dlt.read("fewsnet_units")
     a = dlt.read("admin1")
     ov = spark.createDataFrame([(k[0], k[1], v) for k, v in NAME_OVERRIDES.items()],
                                "location_code string, fewsnet_admin1_norm string, override_norm string")
     u = u.join(ov, ["location_code", "fewsnet_admin1_norm"], "left")
     a = a.withColumnRenamed("location_code", "a_loc")
-    direct = a.select("a_loc", F.col("admin1_norm").alias("d_norm"), F.col("admin1_code").alias("d_code"),
-                      F.col("admin1_name").alias("d_name"))
-    via_ov = a.select("a_loc", F.col("admin1_norm").alias("o_norm"), F.col("admin1_code").alias("o_code"),
-                      F.col("admin1_name").alias("o_name"))
+    names = a.select(F.col("a_loc").alias("n_loc"), F.col("admin1_code").alias("n_code"), "admin1_name")
+    direct = a.select("a_loc", F.col("admin1_norm").alias("d_norm"), F.col("admin1_code").alias("d_code"))
+    via_ov = a.select("a_loc", F.col("admin1_norm").alias("o_norm"), F.col("admin1_code").alias("o_code"))
+    a2 = _admin2_lookup().withColumnRenamed("location_code", "b_loc")
+    a2_from_1 = a2.select("b_loc", F.col("a2_norm").alias("e_norm"), F.col("a2_admin1").alias("e_code"))
+    a2_from_2 = a2.select("b_loc", F.col("a2_norm").alias("f_norm"), F.col("a2_admin1").alias("f_code"))
     u = (u.join(direct, (u.location_code == direct.a_loc) & (u.fewsnet_admin1_norm == direct.d_norm), "left").drop("a_loc")
-          .join(via_ov, (u.location_code == via_ov.a_loc) & (u.override_norm == via_ov.o_norm), "left").drop("a_loc"))
-    return (u.withColumn("admin1_code", F.coalesce("d_code", "o_code"))
-             .withColumn("admin1_name", F.coalesce("d_name", "o_name"))
-             .drop("d_norm", "d_code", "d_name", "o_norm", "o_code", "o_name"))
+          .join(via_ov, (u.location_code == via_ov.a_loc) & (u.override_norm == via_ov.o_norm), "left").drop("a_loc")
+          .join(a2_from_1, (u.location_code == a2_from_1.b_loc) & (u.fewsnet_admin1_norm == a2_from_1.e_norm), "left")
+          .drop("b_loc")
+          .join(a2_from_2, (u.location_code == a2_from_2.b_loc) & (u.fewsnet_admin2_norm == a2_from_2.f_norm), "left")
+          .drop("b_loc"))
+    u = (u.withColumn("admin1_code", F.coalesce("d_code", "o_code", "e_code", "f_code"))
+          .withColumn("match_method", F.when(F.col("d_code").isNotNull(), "admin1")
+                      .when(F.col("o_code").isNotNull(), "admin1_override")
+                      .when(F.col("e_code").isNotNull(), "admin2_name")
+                      .when(F.col("f_code").isNotNull(), "admin2_parent")))
+    u = (u.join(names, (u.location_code == names.n_loc) & (u.admin1_code == names.n_code), "left")
+           .drop("n_loc", "n_code"))
+    return u.drop("d_norm", "d_code", "o_norm", "o_code", "e_norm", "e_code", "f_norm", "f_code")
 
 @dlt.table(comment="FEWS NET admin-1 names that did not match a COD p-code; add NAME_OVERRIDES until empty")
 def fewsnet_unmatched():

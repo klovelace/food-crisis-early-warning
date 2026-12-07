@@ -22,15 +22,19 @@
 # COMMAND ----------
 
 import os
+import sys
 
 import pandas as pd
+
+sys.path.append(os.path.abspath("../src"))
+from countries import REGION, sql_case
 
 dbutils.widgets.text("catalog", "early_warning", "Catalog name")
 catalog = dbutils.widgets.get("catalog")
 spark.sql(f"USE CATALOG {catalog}")
 
-COUNTRY_NAME = """CASE {col} WHEN 'SOM' THEN 'Somalia' WHEN 'ETH' THEN 'Ethiopia'
-                                WHEN 'KEN' THEN 'Kenya' WHEN 'SSD' THEN 'South Sudan' END"""
+COUNTRY_NAME = sql_case("{col}")              # names from src/countries.py
+REGION_NAME = sql_case("{col}", REGION)
 WATCHLIST_SHARE = 0.10   # same definition as notebook 08: top 10% of areas not yet in Phase 3+
 
 cent = pd.read_csv(os.path.abspath("../data/admin1_centroids.csv"))
@@ -58,8 +62,9 @@ print(f"gold.admin1_boundaries: {len(shapes)} areas; geometry via {GEOM.split('(
 
 spark.sql(f"""
 CREATE OR REPLACE VIEW gold.dash_risk_map (
-  country COMMENT 'Country name: Somalia, Ethiopia, Kenya or South Sudan',
-  country_code COMMENT 'ISO3 country code: SOM, ETH, KEN, SSD',
+  country COMMENT 'Country name',
+  country_code COMMENT 'ISO3 country code',
+  region COMMENT 'Region: East Africa, Central Africa, West Africa and Sahel, Southern Africa, Central America and Caribbean, Asia and Middle East',
   admin1_code COMMENT 'Admin-1 p-code (OCHA COD)',
   area COMMENT 'Admin-1 area name (region, state or county)',
   issue_month COMMENT 'Month the forecast was issued (latest month with data)',
@@ -87,7 +92,7 @@ AS WITH ranked AS (
   SELECT *, CAST(rk3 / n3 <= {WATCHLIST_SHARE} AS INT) AS w3, CAST(rk6 / n6 <= {WATCHLIST_SHARE} AS INT) AS w6
   FROM ranked
 )
-SELECT {COUNTRY_NAME.format(col='r.location_code')}, r.location_code, r.admin1_code, r.admin1_name, r.month,
+SELECT {COUNTRY_NAME.format(col='r.location_code')}, r.location_code, {REGION_NAME.format(col='r.location_code')}, r.admin1_code, r.admin1_name, r.month,
        c.center_lat, c.center_lon,
        CAST(r.cur_phase3plus AS INT), r.onset_risk_3m, r.onset_risk_6m, r.rk3, r.rk6,
        coalesce(r.w3, 0), coalesce(r.w6, 0),

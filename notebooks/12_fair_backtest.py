@@ -263,8 +263,10 @@ events[["fewsnet", "model"]] = events[["fewsnet", "model"]].astype(int)
 spark.sql("COMMENT ON TABLE gold.fair_onset_events IS 'Onset events with a FEWS NET projection on file (notebook 12): "
           "who flagged each one at a matched monthly alert budget'")
 
-COUNTRY = ("CASE location_code WHEN 'SOM' THEN 'Somalia' WHEN 'ETH' THEN 'Ethiopia' "
-           "WHEN 'KEN' THEN 'Kenya' WHEN 'SSD' THEN 'South Sudan' END")
+import os, sys
+sys.path.append(os.path.abspath("../src"))
+from countries import sql_case
+COUNTRY = sql_case("location_code")
 
 spark.sql("""
 CREATE OR REPLACE VIEW gold.dash_fair_scores (

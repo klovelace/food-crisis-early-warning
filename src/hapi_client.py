@@ -14,8 +14,7 @@ from typing import Iterator
 
 BASE_URL = "https://hapi.humdata.org/api/v2"
 
-# Scope for the project: Somalia, Ethiopia, Kenya, South Sudan
-COUNTRIES = ["SOM", "ETH", "KEN", "SSD"]
+from countries import ISO3 as COUNTRIES   # src/ is on sys.path (scripts and notebooks add it)
 START_DATE = "2015-01-01"
 
 # dataset name -> (endpoint path, extra query params)

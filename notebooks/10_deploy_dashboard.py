@@ -20,7 +20,8 @@ from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.dashboards import Dashboard
 
 dbutils.widgets.text("dashboard_id", "", "Existing dashboard ID (blank = create new)")
-dbutils.widgets.text("display_name", "East Africa food-crisis early warning", "Dashboard name")
+dbutils.widgets.text("display_name", "Food-crisis early warning (open data)", "Dashboard name")
+FORMER_NAMES = ["East Africa food-crisis early warning"]   # found and renamed in place (same URL and sharing)
 dbutils.widgets.dropdown("publish", "yes", ["yes", "no"], "Publish after update")
 
 w = WorkspaceClient()
@@ -30,7 +31,7 @@ name = dbutils.widgets.get("display_name")
 if not dash_id:   # reuse a dashboard with the same name (keeps its URL and sharing) instead of creating a duplicate
     repo_root = os.path.dirname(os.getcwd()).removeprefix("/Workspace")   # skip the .lvdash.json inside this Git folder
     same = [x for x in w.lakeview.list()
-            if x.display_name == name and not (x.path or "").removeprefix("/Workspace").startswith(repo_root)]
+            if x.display_name in [name, *FORMER_NAMES] and not (x.path or "").removeprefix("/Workspace").startswith(repo_root)]
     if same:
         dash_id = same[0].dashboard_id
         print("updating existing dashboard", dash_id, same[0].path)
