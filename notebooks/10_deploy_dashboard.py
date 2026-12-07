@@ -24,9 +24,9 @@ spec = open(os.path.abspath("../dashboards/early_warning.lvdash.json"), encoding
 dash_id = dbutils.widgets.get("dashboard_id").strip()
 name = dbutils.widgets.get("display_name")
 if not dash_id:   # reuse a dashboard with the same name (keeps its URL and sharing) instead of creating a duplicate
-    repo_root = os.path.dirname(os.getcwd())   # skip the .lvdash.json file inside this Git folder itself
+    repo_root = os.path.dirname(os.getcwd()).removeprefix("/Workspace")   # skip the .lvdash.json inside this Git folder
     same = [x for x in w.lakeview.list()
-            if x.display_name == name and not (x.path or "").startswith(repo_root)]
+            if x.display_name == name and not (x.path or "").removeprefix("/Workspace").startswith(repo_root)]
     if same:
         dash_id = same[0].dashboard_id
         print("updating existing dashboard", dash_id, same[0].path)
