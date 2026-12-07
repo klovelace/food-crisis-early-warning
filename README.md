@@ -28,6 +28,7 @@ notebooks/07_onset_models.py  onset models, NDVI test, hybrid forecast, Unity Ca
 notebooks/08_backtest_case_studies.py  watchlist skill, lead time per onset vs FEWS NET, case studies
 notebooks/09_dashboard_views.py  documented gold.dash_* views for the AI/BI dashboard and Genie
 notebooks/10_deploy_dashboard.py push dashboards/early_warning.lvdash.json to the workspace and publish
+notebooks/11_create_job.py    monthly refresh Job as code (6 serverless tasks, 25th of each month)
 data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
 data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
