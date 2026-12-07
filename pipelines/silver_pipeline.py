@@ -19,6 +19,7 @@
 # MAGIC | `conflict_admin1_month` | admin-1 × month: events and fatalities by type |
 # MAGIC | `conflict_country_month` | country × month: national conflict totals (used for Kenya) |
 # MAGIC | `ndvi_admin1_month` | admin-1 × month: pixel-weighted vegetation (NDVI) and anomaly |
+# MAGIC | `idps_admin1_month` | admin-1 × month: internally displaced people (IOM DTM via HDX HAPI), latest round |
 
 # COMMAND ----------
 
@@ -43,14 +44,17 @@ NAME_OVERRIDES = {
 # and Central + South Ethiopia (2023). Re-assign its units by zone (3rd-from-last name part) to today's regions.
 SNNPR_ZONES = {
     **dict.fromkeys(["sidama"], "sidama"),
-    **dict.fromkeys(["gurage", "guraghe", "eastgurage", "hadiya", "kembatatembaro", "kembatatibaro", "silltie",
+    **dict.fromkeys(["gurage", "guraghe", "eastgurage", "hadiya", "kembata", "kembatatembaro", "kembatatibaro", "silltie",
                      "siltie", "alaba", "halaba", "yem", "yemspecial", "tembaro", "kebena", "mareko"],
                     "centralethiopia"),
-    **dict.fromkeys(["wolayita", "gamo", "gofa", "gamogofa", "gedeo", "southomo", "konso", "burji", "amaro", "alle",
+    **dict.fromkeys(["wolayita", "welayta", "wolaita", "gamo", "gofa", "gamogofa", "gedeo", "southomo", "konso", "burji", "amaro", "alle",
                      "derashe", "basketo", "segen"], "southethiopia"),
     **dict.fromkeys(["benchmaji", "benchsheko", "mirabomo", "westomo", "dawro", "dawuro", "kefa", "keffa", "sheka",
                      "konta", "kontaspecial"], "southwestethiopia"),
 }
+
+# Current Ethiopian region p-codes for the regions SNNPR was split into
+SNNPR_REGION_CODE = {"centralethiopia": "ET07", "southethiopia": "ET08", "southwestethiopia": "ET11", "sidama": "ET16"}
 
 def norm(col):
     """lowercase, strip accents/punctuation/spaces and generic words so names line up across sources."""
@@ -254,11 +258,23 @@ def prices_admin1_month():
 
 # COMMAND ----------
 
+def _remap_snnpr(df):
+    """HAPI files every former-SNNPR zone under ET07 'Central Ethiopia' (zones without a current code get admin2_code
+    'ET07-XXX'), so South Ethiopia's events landed in Central Ethiopia. Re-assign each zone by name to its current
+    region (same zone list as the FEWS NET fix above)."""
+    zone_region = F.create_map([F.lit(x) for kv in SNNPR_ZONES.items() for x in kv])
+    region_code = F.create_map([F.lit(x) for kv in SNNPR_REGION_CODE.items() for x in kv])
+    new_code = region_code[zone_region[norm(F.col("admin2_name"))]]
+    fix = (F.col("location_code") == "ETH") & (F.col("admin1_code") == "ET07") & new_code.isNotNull()
+    return df.withColumn("admin1_code", F.when(fix, new_code).otherwise(F.col("admin1_code")))
+
+
 @dlt.table(comment="Monthly conflict events and fatalities per admin-1 (ACLED via HDX HAPI; attribution required)")
 @dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
 @dlt.expect("non_negative", "events_total >= 0 AND fatalities_political_violence >= 0")
 def conflict_admin1_month():
     c = spark.read.table(f"{B}.conflict").withColumn("month", F.trunc(F.to_date("reference_period_start"), "month"))
+    c = _remap_snnpr(c)
     # use the most detailed admin level each country reports, to avoid double counting
     lvl = c.groupBy("location_code").agg(F.max("admin_level").alias("use_level"))
     c = c.join(lvl, "location_code").where(F.col("admin_level") == F.col("use_level"))
@@ -284,3 +300,25 @@ def conflict_country_month():
                  by_type("demonstration", "events").alias("events_demonstration"),
                  by_type("political_violence", "fatalities").alias("fatalities_political_violence"))
             .withColumn("events_total", F.col("events_political_violence") + F.col("events_demonstration")))
+
+
+# COMMAND ----------
+
+if spark.catalog.tableExists(f"{B}.idps"):
+    @dlt.table(comment="Internally displaced people per admin-1 × month (IOM DTM via HDX HAPI): latest reporting round "
+                       "per operation, summed over districts; month = one month after the reference period ends")
+    @dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
+    @dlt.expect("non_negative", "idps >= 0")
+    def idps_admin1_month():
+        d = _remap_snnpr(spark.read.table(f"{B}.idps").where(F.col("admin_level") >= 1))
+        # dated one month after the reference period ends: DTM rounds are published with a lag, and a forecast
+        # issued at t must not use a round that wasn't out yet
+        d = d.withColumn("month", F.trunc(F.add_months(F.to_date(
+            F.coalesce("reference_period_end", "reference_period_start")), 1), "month"))
+        # within one round, sum districts; across overlapping operations/assessment types in a month, keep the largest
+        rnd = (d.groupBy("location_code", "admin1_code", "operation", "assessment_type", "reporting_round", "month")
+                .agg(F.sum(F.col("population").cast("double")).alias("pop")))
+        w = W.partitionBy("admin1_code", "operation", "assessment_type", "month").orderBy(F.col("reporting_round").desc())
+        rnd = rnd.withColumn("_rn", F.row_number().over(w)).where("_rn = 1")
+        return (rnd.groupBy("location_code", "admin1_code", "month")
+                   .agg(F.max("pop").alias("idps"), F.countDistinct("operation").alias("n_operations")))

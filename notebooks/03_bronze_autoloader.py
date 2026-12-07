@@ -45,6 +45,18 @@ for ds in JSON_DATASETS:
     load_json(ds)
     print(f"bronze.{ds}: {spark.table(f'bronze.{ds}').count():,} rows")
 
+# Optional HAPI datasets added later (only loaded once 02 / ingest_local.py has written them)
+for ds in ["idps"]:
+    try:
+        has_files = bool(dbutils.fs.ls(f"{landing}/{ds}"))
+    except Exception:
+        has_files = False
+    if has_files:
+        load_json(ds)
+        print(f"bronze.{ds}: {spark.table(f'bronze.{ds}').count():,} rows")
+    else:
+        print(f"No {ds} files yet - skipping.")
+
 # COMMAND ----------
 
 # MAGIC %md

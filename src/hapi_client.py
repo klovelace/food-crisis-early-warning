@@ -25,12 +25,14 @@ DATASETS: dict[str, tuple[str, dict]] = {
     # Monthly rainfall at admin-2; 'final' only, so preliminary values don't leak in and get revised later
     "rainfall": ("/climate/rainfall", {"aggregation_period": "1-month", "admin_level": "2", "version": "final"}),
     "conflict": ("/coordination-context/conflict-events", {}),
+    # Internally displaced people (IOM DTM), admin-1/2, by reporting round
+    "idps": ("/affected-people/idps", {}),
     "admin1": ("/metadata/admin1", {}),
     "admin2": ("/metadata/admin2", {}),
 }
 
 # Datasets that take start_date (metadata endpoints use it differently, so skip there)
-DATED = {"ipc", "food_prices", "rainfall", "conflict"}
+DATED = {"ipc", "food_prices", "rainfall", "conflict", "idps"}
 
 PAGE_SIZE = 10_000          # HAPI maximum per response
 REQUEST_PAUSE_S = 1.1       # stay under ~60 requests/minute

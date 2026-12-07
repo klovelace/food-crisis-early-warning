@@ -16,7 +16,11 @@ from hapi_client import COUNTRIES, DATASETS, fetch
 
 dbutils.widgets.text("catalog", "early_warning", "Catalog name")
 dbutils.widgets.text("hapi_app_id", "", "HAPI app identifier")
+dbutils.widgets.text("datasets", "all", "Datasets (comma-separated, or all)")
 catalog = dbutils.widgets.get("catalog")
+want = dbutils.widgets.get("datasets").strip()
+datasets = list(DATASETS) if want in ("", "all") else [d.strip() for d in want.split(",")]
+assert set(datasets) <= set(DATASETS), f"unknown dataset in {datasets}; choose from {list(DATASETS)}"
 app_id = dbutils.widgets.get("hapi_app_id").strip()
 if not app_id:
     dbutils.notebook.exit(
@@ -29,7 +33,7 @@ landing = f"/Volumes/{catalog}/bronze/landing"
 
 stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
 summary = []
-for ds in DATASETS:
+for ds in datasets:
     os.makedirs(f"{landing}/{ds}", exist_ok=True)
     for iso3 in COUNTRIES:
         path = f"{landing}/{ds}/{iso3}.jsonl"

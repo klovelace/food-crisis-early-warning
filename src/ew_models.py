@@ -24,6 +24,9 @@ BASE_FEATURES = [
     "month_sin", "month_cos",
 ]
 NDVI_FEATURES = ["ndvi_anom", "ndvi_anom_3m_mean", "ndvi_anom_6m_min", "ndvi_anom_change_3m"]
+# Expansion (aimed at conflict-driven onsets): violence against civilians, fatality escalation, displacement
+CONFLICT_FEATURES = ["conflict_civilian_3m_log", "conflict_fatalities_3m_vs_prior12m", "conflict_fatalities_6m_max_log"]
+IDP_FEATURES = ["idp_log", "idp_log_change_6m", "has_idp_data"]
 CATEGORICAL = ["location_code"]
 SEED = 42
 

@@ -118,7 +118,7 @@ def features_admin1_month():
     # HAPI publishes Kenya's conflict only nationally. For a country with no admin-1 series, use the national
     # count spread evenly over its areas (keeps the time signal) and flag it so the model can tell.
     c = dlt.read("conflict_admin1_month").select("admin1_code", "month", "events_total",
-                                                 "fatalities_political_violence")
+                                                 "fatalities_political_violence", "events_civilian_targeting")
     a1_countries = dlt.read("conflict_admin1_month").select("location_code").distinct().withColumn("_has_a1", F.lit(True))
     n_areas = s.select("location_code", "admin1_code").distinct().groupBy("location_code").agg(F.count("*").alias("_n"))
     nat = (dlt.read("conflict_country_month")
@@ -138,14 +138,37 @@ def features_admin1_month():
           .withColumn("conflict_fatalities", F.when(F.col("_c_cov"), F.when(
               F.col("conflict_is_national") == 1, F.coalesce("_nat_fat", F.lit(0)) / F.col("_n"))
               .otherwise(F.coalesce("fatalities_political_violence", F.lit(0)))))
-          .drop("_has_a1", "_n", "_nat_ev", "_nat_fat"))
+          # civilian targeting is only published at admin-1 (not nationally), so it stays null for Kenya
+          .withColumn("conflict_civilian", F.when(F.col("_c_cov") & (F.col("conflict_is_national") == 0),
+                                                  F.coalesce("events_civilian_targeting", F.lit(0))))
+          .drop("_has_a1", "_n", "_nat_ev", "_nat_fat", "events_civilian_targeting"))
     s = (s
           .withColumn("conflict_events_3m_log", F.log1p(F.sum("conflict_events").over(last(3))))
           .withColumn("conflict_fatalities_3m_log", F.log1p(F.sum("conflict_fatalities").over(last(3))))
           .withColumn("conflict_events_3m_vs_prior12m",
                       F.log1p(F.sum("conflict_events").over(last(3)) / 3)
                       - F.log1p(F.avg("conflict_events").over(prior(12, 4))))
+          # expansion: violence against civilians and the fatality trend (escalation), aimed at conflict-driven onsets
+          .withColumn("conflict_civilian_3m_log", F.log1p(F.sum("conflict_civilian").over(last(3))))
+          .withColumn("conflict_fatalities_3m_vs_prior12m",
+                      F.log1p(F.sum("conflict_fatalities").over(last(3)) / 3)
+                      - F.log1p(F.avg("conflict_fatalities").over(prior(12, 4))))
+          .withColumn("conflict_fatalities_6m_max_log", F.log1p(F.max("conflict_fatalities").over(last(6))))
           .drop("events_total", "fatalities_political_violence", "_c_end", "_c_cov"))
+
+    # --- Displacement (IOM DTM via HAPI, optional): latest known IDP count, carried forward up to 12 months ---
+    if spark.catalog.tableExists(f"{spark.conf.get('catalog', 'early_warning')}.bronze.idps"):
+        d = dlt.read("idps_admin1_month").select("admin1_code", "month", "idps")
+        s = (s.join(d, ["admin1_code", "month"], "left")
+              .withColumn("_idp_known", F.last("idps", ignorenulls=True).over(by_area.rowsBetween(-11, 0)))
+              .withColumn("idp_log", F.log1p("_idp_known"))
+              .withColumn("idp_log_change_6m", F.col("idp_log") - F.lag("idp_log", 6).over(by_area))
+              .withColumn("has_idp_data", F.col("idp_log").isNotNull().cast("int"))
+              .drop("idps", "_idp_known"))
+    else:
+        s = (s.withColumn("idp_log", F.lit(None).cast("double"))
+              .withColumn("idp_log_change_6m", F.lit(None).cast("double"))
+              .withColumn("has_idp_data", F.lit(0)))
 
     # --- Staple prices (WFP; median across markets, log changes) ---
     p = dlt.read("prices_admin1_month").select("admin1_code", "month", "staple_logprice_mom", "staple_logprice_yoy")

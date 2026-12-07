@@ -39,7 +39,9 @@ spark.sql(f"USE CATALOG {catalog}")
 HORIZONS = [3, 6]
 TEST_YEARS = list(range(2019, 2026))
 TRAIN_START = "2015-01-01"
-FEATURE_SETS = {"base": ew.BASE_FEATURES, "base+ndvi": ew.BASE_FEATURES + ew.NDVI_FEATURES}
+FEATURE_SETS = {"base": ew.BASE_FEATURES, "base+ndvi": ew.BASE_FEATURES + ew.NDVI_FEATURES,
+                # expansion: civilian targeting, fatality escalation and displacement (aimed at conflict-driven onsets)
+                "expanded": ew.BASE_FEATURES + ew.CONFLICT_FEATURES + ew.IDP_FEATURES}
 MODELS = ["logreg", "hgb"]
 
 user = spark.sql("SELECT current_user()").first()[0]
@@ -58,10 +60,12 @@ bench = spark.table("gold.fewsnet_benchmark").select(
 for c in ["month", "label_month_3m", "label_month_6m"]:
     df[c] = pd.to_datetime(df[c])
 bench["month"] = pd.to_datetime(bench["month"])
-num_cols = sorted(set(ew.BASE_FEATURES + ew.NDVI_FEATURES + ["cur_phase3plus"]))
+num_cols = sorted(set(ew.BASE_FEATURES + ew.NDVI_FEATURES + ew.CONFLICT_FEATURES + ew.IDP_FEATURES
+                     + ["cur_phase3plus"]))
 df[num_cols] = df[num_cols].astype("float64")
 ndvi_cov = df["ndvi_anom"].notna().mean()
-print(f"{len(df):,} area-months; NDVI coverage {ndvi_cov:.0%}")
+print(f"{len(df):,} area-months; NDVI coverage {ndvi_cov:.0%}; displacement coverage {df.has_idp_data.mean():.0%}; "
+      f"civilian-targeting coverage {df.conflict_civilian_3m_log.notna().mean():.0%}")
 assert ndvi_cov > 0.5, "NDVI missing: run src/ndvi_snapshot.py, upload, 03_bronze_autoloader, then the pipeline"
 
 # FEWS NET's own onset precision at 3 months (same backtest years) = the bar for the matched-precision comparison
@@ -113,6 +117,7 @@ display(res.sort_values(["horizon", "pr_auc"], ascending=[True, False]))
 wide = res.pivot_table(index=["horizon", "model"], columns="feature_set", values=["pr_auc", "recall_prec"])
 wide.columns = [f"{a}__{b}" for a, b in wide.columns]
 wide["pr_auc_gain_from_ndvi"] = wide["pr_auc__base+ndvi"] - wide["pr_auc__base"]
+wide["pr_auc_gain_from_expansion"] = wide["pr_auc__expanded"] - wide["pr_auc__base"]
 display(wide.reset_index().round(3))
 
 # COMMAND ----------
@@ -213,3 +218,14 @@ for c in ["month", "label_month"]:
 (spark.createDataFrame(hist).write.mode("overwrite").option("overwriteSchema", "true")
  .saveAsTable("gold.backtest_onset"))
 print(f"gold.backtest_onset: {len(hist):,} rows")
+
+# every model x feature set (for the fair head-to-head and the expansion ablation in notebook 12)
+allp = pd.concat([p.assign(feature_set=fs) for (h, fs, k), p in preds.items()], ignore_index=True)
+allp = allp.merge(bench, on=["admin1_code", "month", "horizon_months"], how="left")
+for c in ["month", "label_month"]:
+    allp[c] = pd.to_datetime(allp[c]).dt.date
+(spark.createDataFrame(allp).write.mode("overwrite").option("overwriteSchema", "true")
+ .saveAsTable("gold.backtest_onset_all"))
+spark.sql("COMMENT ON TABLE gold.backtest_onset_all IS 'Out-of-sample onset predictions 2019-2025 for every model x "
+          "feature set (notebook 07); input to the fair head-to-head in notebook 12'")
+print(f"gold.backtest_onset_all: {len(allp):,} rows")
