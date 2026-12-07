@@ -39,9 +39,14 @@ job_name = dbutils.widgets.get("job_name")
 catalog = dbutils.widgets.get("catalog")
 nb_dir = os.getcwd().removeprefix("/Workspace")          # this Git folder's notebooks/ directory
 
-pipes = [p for p in w.pipelines.list_pipelines() if p.name == dbutils.widgets.get("pipeline_name")]
-assert len(pipes) == 1, f"expected one pipeline named {dbutils.widgets.get('pipeline_name')}, found {len(pipes)}"
+pipe_name = dbutils.widgets.get("pipeline_name")
+pipes = list(w.pipelines.list_pipelines(filter=f"name LIKE '{pipe_name}'"))
+if len(pipes) != 1:   # fall back to the full listing (filter support varies by workspace)
+    allp = list(w.pipelines.list_pipelines())
+    pipes = [p for p in allp if (p.name or "").strip() == pipe_name]
+    assert len(pipes) == 1, f"expected one pipeline named {pipe_name}; visible: {[(p.name, p.pipeline_id) for p in allp]}"
 pipeline_id = pipes[0].pipeline_id
+print("pipeline:", pipe_name, pipeline_id)
 
 
 def nb(key, notebook, after=None, extra=None):
