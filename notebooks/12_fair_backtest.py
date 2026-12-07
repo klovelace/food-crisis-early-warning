@@ -302,7 +302,7 @@ CREATE OR REPLACE VIEW gold.dash_fair_onsets (
   onset_month COMMENT 'Month the area was found in Phase 3+ (onset)',
   caught_by COMMENT 'Who flagged it ahead, at the same alert budget on the same rows: 1 Model only; 2 Both; 3 FEWS NET only; 4 Neither'
 ) COMMENT 'Onsets with a FEWS NET projection on file, and who flagged each at a matched alert budget (notebook 12)'
-AS SELECT horizon, {COUNTRY}, admin1_code, admin1_name, label_month,
+AS SELECT horizon, {COUNTRY}, admin1_code, admin1_name, CAST(label_month AS DATE),
           CASE who WHEN 'model only' THEN '1 Model only' WHEN 'both' THEN '2 Both'
                    WHEN 'FEWS NET only' THEN '3 FEWS NET only' ELSE '4 Neither' END
 FROM gold.fair_onset_events

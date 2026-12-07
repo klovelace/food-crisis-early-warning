@@ -552,7 +552,7 @@
             "name": "text_fair_note",
             "multilineTextboxSpec": {
               "lines": [
-                "**A fair test against FEWS NET, 3 months ahead.** Both sides are scored on the same areas and months (only where FEWS NET had a projection on file), and each month the model may flag only as many areas as FEWS NET flagged. Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair 6-month comparison.",
+                "**A fair test against FEWS NET, 3 months ahead.** Both sides are scored on the same areas and months (only where FEWS NET had a projection on file), and each month the model may flag only as many areas as FEWS NET flagged. Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair 6-month comparison.\n\n",
                 "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses (2021 onward, a small sample) the two are level. The model's value is as a second opinion, not a replacement."
               ]
             }
@@ -620,7 +620,7 @@
                     "type": "number-percent"
                   },
                   "axis": {
-                    "title": ""
+                    "title": "Rate"
                   }
                 },
                 "y": {
@@ -629,7 +629,7 @@
                     "type": "categorical"
                   },
                   "axis": {
-                    "title": ""
+                    "title": "Metric"
                   }
                 },
                 "color": {
@@ -652,7 +652,7 @@
                     ]
                   },
                   "legend": {
-                    "title": ""
+                    "title": "Forecaster"
                   }
                 }
               },
@@ -724,7 +724,7 @@
                     "type": "number-percent"
                   },
                   "axis": {
-                    "title": ""
+                    "title": "Rate"
                   }
                 },
                 "y": {
@@ -733,7 +733,7 @@
                     "type": "categorical"
                   },
                   "axis": {
-                    "title": ""
+                    "title": "Metric"
                   }
                 },
                 "color": {
@@ -756,7 +756,7 @@
                     ]
                   },
                   "legend": {
-                    "title": ""
+                    "title": "Forecaster"
                   }
                 }
               },
@@ -880,7 +880,7 @@
             "x": 0,
             "y": 8,
             "width": 12,
-            "height": 3
+            "height": 4
           }
         },
         {
@@ -942,7 +942,7 @@
                     "type": "categorical"
                   },
                   "axis": {
-                    "title": ""
+                    "title": "Country"
                   }
                 },
                 "color": {
@@ -980,7 +980,7 @@
           },
           "position": {
             "x": 0,
-            "y": 11,
+            "y": 12,
             "width": 6,
             "height": 6
           }
@@ -1042,7 +1042,7 @@
                     "type": "categorical"
                   },
                   "axis": {
-                    "title": ""
+                    "title": "Watchlist"
                   }
                 },
                 "color": {
@@ -1062,7 +1062,7 @@
           },
           "position": {
             "x": 6,
-            "y": 11,
+            "y": 12,
             "width": 6,
             "height": 6
           }
@@ -1120,7 +1120,7 @@
           },
           "position": {
             "x": 0,
-            "y": 17,
+            "y": 18,
             "width": 3,
             "height": 2
           }
@@ -1167,7 +1167,7 @@
                     "type": "temporal"
                   },
                   "axis": {
-                    "title": ""
+                    "title": "Month"
                   }
                 },
                 "y": {
@@ -1196,7 +1196,7 @@
           },
           "position": {
             "x": 3,
-            "y": 17,
+            "y": 18,
             "width": 9,
             "height": 6
           }
@@ -1276,7 +1276,7 @@
           },
           "position": {
             "x": 0,
-            "y": 23,
+            "y": 24,
             "width": 12,
             "height": 6
           }

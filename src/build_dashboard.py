@@ -96,7 +96,7 @@ FAIR_NOTE = [
     "**A fair test against FEWS NET, 3 months ahead.** Both sides are scored on the same areas and months (only where "
     "FEWS NET had a projection on file), and each month the model may flag only as many areas as FEWS NET flagged. "
     "Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair "
-    "6-month comparison.",
+    "6-month comparison.\n\n",
     "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses "
     "(2021 onward, a small sample) the two are level. The model's value is as a second opinion, not a replacement.",
 ]
@@ -131,9 +131,9 @@ def fair_bar(name, scored_against, title, pos):
                   {"frame": frame(title, "Same rows, same number of alerts per month, 3 months ahead"),
                    "version": 3, "mark": {"layout": "group"}, "widgetType": "bar",
                    "encodings": {"x": {"fieldName": "avg(value)", "scale": {"type": "quantitative"},
-                                       "format": {"type": "number-percent"}, "axis": {"title": ""}},
-                                 "y": {"fieldName": "metric", "scale": {"type": "categorical"}, "axis": {"title": ""}},
-                                 "color": {**colors("who", WHO_COLORS), "legend": {"title": ""}}}},
+                                       "format": {"type": "number-percent"}, "axis": {"title": "Rate"}},
+                                 "y": {"fieldName": "metric", "scale": {"type": "categorical"}, "axis": {"title": "Metric"}},
+                                 "color": {**colors("who", WHO_COLORS), "legend": {"title": "Forecaster"}}}},
                   pos, filters=[f"`scored_against` = '{scored_against}'", "`horizon_months` = 3"])
 
 
@@ -145,7 +145,7 @@ page2 = [
           [("scored_against", "Scored against"), ("metric", "Metric"), ("value", "Model"),
            ("gap_vs_fewsnet_lo", "Model minus FEWS NET: low"), ("gap_vs_fewsnet_hi", "high"),
            ("area_months", "Area-months"), ("onsets", "Onsets")],
-          "Model minus FEWS NET, 95% interval (an interval that excludes 0 is a real difference)", (0, 8, 12, 3),
+          "Model minus FEWS NET, 95% interval (an interval that excludes 0 is a real difference)", (0, 8, 12, 4),
           filters=["`who` = '2 Model, same budget'", "`horizon_months` = 3"],
           orders=[("scored_against", "ASC"), ("metric", "ASC")]),
     widget("bar_fair_onsets_country", FONS, ["country", "caught_by", "measure(count)"],
@@ -154,31 +154,31 @@ page2 = [
             "version": 3, "mark": {"layout": "stack"}, "widgetType": "bar",
             "encodings": {"x": {"fieldName": "measure(count)", "scale": {"type": "quantitative"},
                                 "axis": {"title": "Onsets"}},
-                          "y": {"fieldName": "country", "scale": {"type": "categorical"}, "axis": {"title": ""}},
+                          "y": {"fieldName": "country", "scale": {"type": "categorical"}, "axis": {"title": "Country"}},
                           "color": {**colors("caught_by", CAUGHT_COLORS), "legend": {"title": "Caught by"}}}},
-           (0, 11, 6, 6), filters=["`horizon_months` = 3"]),
+           (0, 12, 6, 6), filters=["`horizon_months` = 3"]),
     widget("bar_watchlist_skill", SKILL, ["watchlist", "horizon_months", "avg(hit_rate)"],
            {"frame": frame("Model watchlist hit rate (all areas)", "Share of watchlisted areas that moved into Phase 3+"),
             "version": 3, "mark": {"layout": "group"}, "widgetType": "bar",
             "encodings": {"x": {"fieldName": "avg(hit_rate)", "scale": {"type": "quantitative"},
                                 "format": {"type": "number-percent"}, "axis": {"title": "Hit rate"}},
-                          "y": {"fieldName": "watchlist", "scale": {"type": "categorical"}, "axis": {"title": ""}},
+                          "y": {"fieldName": "watchlist", "scale": {"type": "categorical"}, "axis": {"title": "Watchlist"}},
                           "color": {"fieldName": "horizon_months", "scale": {"type": "categorical"},
                                     "legend": {"title": "Horizon (months)"}}}},
-           (6, 11, 6, 6)),
-    filt("filter_area", HIST, "area", "Area", (0, 17, 3, 2), single=True, default="Turkana"),
+           (6, 12, 6, 6)),
+    filt("filter_area", HIST, "area", "Area", (0, 18, 3, 2), single=True, default="Turkana"),
     widget("line_area_history", HIST, ["month", "avg(share_units_phase3plus)", "avg(onset_risk_6m)"],
            {"frame": frame("Area history: Phase 3+ share vs 6-month onset risk",
                            "Risk is out of sample and shown only while the area is not in Phase 3+"),
             "version": 3, "widgetType": "line",
-            "encodings": {"x": {"fieldName": "month", "scale": {"type": "temporal"}, "axis": {"title": ""}},
+            "encodings": {"x": {"fieldName": "month", "scale": {"type": "temporal"}, "axis": {"title": "Month"}},
                           "y": {"fields": [{"fieldName": "avg(share_units_phase3plus)", "displayName": "Phase 3+ share"},
                                            {"fieldName": "avg(onset_risk_6m)", "displayName": "Onset risk (6 mo)"}],
                                 "scale": {"type": "quantitative"}, "axis": {"title": "Share / probability"}}}},
-           (3, 17, 9, 6)),
+           (3, 18, 9, 6)),
     table("table_fair_onsets", FONS,
           [("country", "Country"), ("area", "Area"), ("onset_month", "Onset month"), ("caught_by", "Caught by")],
-          "Onset events (fair comparison, 3 months ahead)", (0, 23, 12, 6),
+          "Onset events (fair comparison, 3 months ahead)", (0, 24, 12, 6),
           filters=["`horizon_months` = 3"], orders=[("onset_month", "DESC")]),
 ]
 
