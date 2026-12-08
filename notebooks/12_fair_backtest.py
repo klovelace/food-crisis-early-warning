@@ -180,7 +180,7 @@ def ipc_join(d, h):
     return out.drop(columns="_t")
 
 
-ipc_rows = []
+ipc_rows, ipc_cov = [], []
 for h in sorted(allp.horizon_months.unique()):
     p = pick(h)
     # model's own top-10% watchlist, ranked over all eligible areas that month (as in notebook 08)
@@ -202,6 +202,7 @@ for h in sorted(allp.horizon_months.unique()):
     f = j[j["bench_phase3plus"].notna()]
     f = matched_flags(f.assign(bench_phase3plus=lambda x: x.bench_phase3plus.astype(float).astype(int))) if len(f) else f
     if len(f):
+        ipc_cov.append(f.assign(horizon=h))
         mf, mm = metrics(f.ipc_y, f.bench_phase3plus), metrics(f.ipc_y, f.model_flag)
         lo_p, hi_p = boot_diff(f, "ipc_y", "model_flag", "bench_phase3plus", "precision")
         lo_r, hi_r = boot_diff(f, "ipc_y", "model_flag", "bench_phase3plus", "recall")
@@ -216,6 +217,13 @@ for h in sorted(allp.horizon_months.unique()):
     summary.append({"label_source": "IPC", "horizon": h, "who": "model_watchlist_top10", **wl})
     ipc_rows.append(r)
 display(pd.DataFrame(ipc_rows).round(3))
+# which countries and years the head-to-head IPC rows come from (IPC analyses are not a random sample of areas)
+if ipc_cov:
+    cov = pd.concat(ipc_cov)
+    display(cov.groupby(["horizon", "location_code"])
+               .agg(rows=("ipc_y", "size"), onsets=("ipc_y", "sum"), first=("month", "min"), last=("month", "max"),
+                    fewsnet_flags=("bench_phase3plus", "sum"))
+               .reset_index().sort_values(["horizon", "rows"], ascending=[True, False]))
 
 # COMMAND ----------
 
