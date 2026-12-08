@@ -607,7 +607,7 @@
             "x": 0,
             "y": 0,
             "width": 12,
-            "height": 2
+            "height": 3
           }
         },
         {
@@ -709,7 +709,7 @@
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 3,
             "width": 6,
             "height": 6
           }
@@ -813,7 +813,7 @@
           },
           "position": {
             "x": 6,
-            "y": 2,
+            "y": 3,
             "width": 6,
             "height": 6
           }
@@ -924,7 +924,7 @@
           },
           "position": {
             "x": 0,
-            "y": 8,
+            "y": 9,
             "width": 12,
             "height": 4
           }
@@ -1026,9 +1026,9 @@
           },
           "position": {
             "x": 0,
-            "y": 12,
+            "y": 13,
             "width": 6,
-            "height": 6
+            "height": 8
           }
         },
         {
@@ -1108,9 +1108,9 @@
           },
           "position": {
             "x": 6,
-            "y": 12,
+            "y": 13,
             "width": 6,
-            "height": 6
+            "height": 8
           }
         },
         {
@@ -1166,7 +1166,7 @@
           },
           "position": {
             "x": 0,
-            "y": 18,
+            "y": 21,
             "width": 3,
             "height": 2
           }
@@ -1242,7 +1242,7 @@
           },
           "position": {
             "x": 3,
-            "y": 18,
+            "y": 21,
             "width": 9,
             "height": 6
           }
@@ -1322,7 +1322,7 @@
           },
           "position": {
             "x": 0,
-            "y": 24,
+            "y": 27,
             "width": 12,
             "height": 6
           }
