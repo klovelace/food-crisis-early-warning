@@ -31,6 +31,13 @@ IDP_FEATURES = ["idp_log", "idp_log_change_6m", "has_idp_data"]
 # and drought belts. All use the neighbours' own state at the issue month, so nothing comes from the future.
 NEIGHBOUR_FEATURES = ["nb_frac_phase3plus", "nb_mean_share_phase3plus", "nb_max_share_phase3plus",
                       "nb_frac_phase3plus_change_6m"]
+# Seasonal climate (data/climate_indices.csv, NOAA ONI): El Nino / La Nina drives rainfall months ahead, with
+# opposite effects by region (El Nino dries Southern Africa and Central America, wets East Africa's short rains),
+# so the index also enters once per region.
+ENSO_REGIONS = {"East Africa": "east_africa", "Southern Africa": "southern_africa",
+                "West Africa and Sahel": "sahel", "Central Africa": "central_africa",
+                "Central America and Caribbean": "central_america", "Asia and Middle East": "asia"}
+CLIMATE_FEATURES = ["oni", "oni_change_3m", "oni_6m_min", "oni_6m_max"] + [f"oni_{r}" for r in ENSO_REGIONS.values()]
 CATEGORICAL = ["location_code"]
 SEED = 42
 
@@ -54,6 +61,20 @@ def add_neighbour_features(df: pd.DataFrame, neighbours: pd.DataFrame) -> pd.Dat
     out = df.drop(columns=[c for c in NEIGHBOUR_FEATURES if c in df.columns]).merge(
         agg, on=["admin1_code", "month"], how="left")
     out[NEIGHBOUR_FEATURES] = out[NEIGHBOUR_FEATURES].astype("float64")
+    return out
+
+
+def add_climate_features(df: pd.DataFrame, oni: pd.DataFrame, region: dict[str, str]) -> pd.DataFrame:
+    """Add CLIMATE_FEATURES. oni: month (season's last month), oni. region: ISO3 -> region name.
+    The issue month gets the season ending that month: the same timing as the monthly rainfall features."""
+    o = oni.assign(month=pd.to_datetime(oni["month"])).sort_values("month").set_index("month")["oni"]
+    c = pd.DataFrame({"oni": o, "oni_change_3m": o - o.shift(3),
+                      "oni_6m_min": o.rolling(6).min(), "oni_6m_max": o.rolling(6).max()}).reset_index()
+    out = df.drop(columns=[x for x in CLIMATE_FEATURES if x in df.columns]).merge(c, on="month", how="left")
+    reg = out["location_code"].map(region)
+    for name, short in ENSO_REGIONS.items():
+        out[f"oni_{short}"] = np.where(reg == name, out["oni"], 0.0)
+    out[CLIMATE_FEATURES] = out[CLIMATE_FEATURES].astype("float64")
     return out
 
 

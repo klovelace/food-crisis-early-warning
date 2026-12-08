@@ -31,6 +31,7 @@ from mlflow.models import infer_signature
 
 sys.path.append(os.path.abspath("../src"))
 import ew_models as ew
+from countries import REGION
 
 dbutils.widgets.text("catalog", "early_warning", "Catalog name")
 catalog = dbutils.widgets.get("catalog")
@@ -43,7 +44,9 @@ FEATURE_SETS = {"base": ew.BASE_FEATURES, "base+ndvi": ew.BASE_FEATURES + ew.NDV
                 # expansion: civilian targeting, fatality escalation and displacement (aimed at conflict-driven onsets)
                 "expanded": ew.BASE_FEATURES + ew.CONFLICT_FEATURES + ew.IDP_FEATURES,
                 # crisis in bordering areas (src/admin1_neighbours.py)
-                "base+neighbours": ew.BASE_FEATURES + ew.NEIGHBOUR_FEATURES}
+                "base+neighbours": ew.BASE_FEATURES + ew.NEIGHBOUR_FEATURES,
+                # El Nino / La Nina, overall and per region (src/climate_indices.py)
+                "base+climate": ew.BASE_FEATURES + ew.CLIMATE_FEATURES}
 MODELS = ["logreg", "hgb"]
 
 user = spark.sql("SELECT current_user()").first()[0]
@@ -66,6 +69,8 @@ num_cols = sorted(set(ew.BASE_FEATURES + ew.NDVI_FEATURES + ew.CONFLICT_FEATURES
                      + ["cur_phase3plus"]))
 df[num_cols] = df[num_cols].astype("float64")
 df = ew.add_neighbour_features(df, pd.read_csv(os.path.abspath("../data/admin1_neighbours.csv")))
+df = ew.add_climate_features(df, pd.read_csv(os.path.abspath("../data/climate_indices.csv")), REGION)
+print(f"ONI coverage {df.oni.notna().mean():.0%}")
 print(f"neighbour features: {df.nb_frac_phase3plus.notna().mean():.0%} of area-months")
 ndvi_cov = df["ndvi_anom"].notna().mean()
 print(f"{len(df):,} area-months; NDVI coverage {ndvi_cov:.0%}; displacement coverage {df.has_idp_data.mean():.0%}; "

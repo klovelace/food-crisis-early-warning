@@ -41,7 +41,8 @@ N_FOLDS = 5
 SEED = 7
 FEATURES = {"base": ew.BASE_FEATURES, "base+ndvi": ew.BASE_FEATURES + ew.NDVI_FEATURES,
             "expanded": ew.BASE_FEATURES + ew.CONFLICT_FEATURES + ew.IDP_FEATURES,
-            "base+neighbours": ew.BASE_FEATURES + ew.NEIGHBOUR_FEATURES}
+            "base+neighbours": ew.BASE_FEATURES + ew.NEIGHBOUR_FEATURES,
+            "base+climate": ew.BASE_FEATURES + ew.CLIMATE_FEATURES}
 
 user = spark.sql("SELECT current_user()").first()[0]
 mlflow.set_experiment(f"/Users/{user}/early-warning-experiments")
@@ -52,6 +53,7 @@ for c in ["month", "label_month_3m", "label_month_6m"]:
 num_cols = sorted(set(ew.BASE_FEATURES + ew.NDVI_FEATURES + ew.CONFLICT_FEATURES + ew.IDP_FEATURES + ["cur_phase3plus"]))
 df[num_cols] = df[num_cols].astype("float64")
 df = ew.add_neighbour_features(df, pd.read_csv(os.path.abspath("../data/admin1_neighbours.csv")))
+df = ew.add_climate_features(df, pd.read_csv(os.path.abspath("../data/climate_indices.csv")), REGION)
 
 pooled = spark.table("gold.backtest_onset_all").toPandas()
 pooled["month"] = pd.to_datetime(pooled["month"])
