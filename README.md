@@ -15,7 +15,7 @@ Forecasts which areas of 23 FEWS NET countries (East, Central, West and Southern
 | Question | Answer |
 |---|---|
 | Does the model beat "no change" on every area? | **No.** Persistence wins on all rows (accuracy .865 vs .836 at 3 months): most areas stay in the phase they are in. The useful question is *onset*. |
-| Can it rank where onsets will happen? | Onset PR-AUC **0.35** at 3 months and **0.33** at 6 months, about **3× the base rate** (0.11–0.12). Adding vegetation (NDVI) or the extra conflict and displacement signals below moves it by less than .01 (.345 to .350 at 3 months), and crisis in bordering areas (`src/admin1_neighbours.py`) slightly hurt (.335): honest null results. |
+| Can it rank where onsets will happen? | Onset PR-AUC **0.35** at 3 months and **0.33** at 6 months, about **3× the base rate** (0.11–0.12). Adding vegetation (NDVI) or the extra conflict and displacement signals below moves it by less than .01 (.345 to .350 at 3 months), while crisis in bordering areas (`src/admin1_neighbours.py`, .335) and El Niño / La Niña (`src/climate_indices.py`, .310) made it worse: honest null results. ENSO has had only a handful of events since 2015, so the model mostly learns which years were bad. |
 | How often is the watchlist right? | Of areas on the top-10% watchlist, **38.2%** moved into Phase 3+ within 3 months (**3.4× chance**) and **36.5%** within 6 months (**3.0×**). |
 | Does it work in a country it has never seen? | **Mostly.** With each country held out of training, PR-AUC drops from .35 to .29 and watchlist precision from 38% to 32%, still 2.5× the base rate ([notebook 13](notebooks/13_country_holdout.py)). |
 
