@@ -79,6 +79,24 @@ Same rows, same 3-month horizon, and each month the model may flag only as many 
 - **Against independent IPC analyses there is no detectable difference:** both catch the same 40 of 103 onsets with the same 138 flags (precision .29), and the 95% interval for the difference runs from −.05 to +.06. That is a small sample, not proof of a tie. It is also uneven: Chad, Nigeria and Kenya make up 700 of the 1,233 rows, and 60 of the 103 onsets are in Kenya, Somalia and Chad (Burkina Faso adds 108 rows with no onsets). The sample covers only the areas and months that HAPI's IPC data shares with FEWS NET, 2021 onward, 3 months ahead. Part of FEWS NET's edge may come from being graded on its own classifications.
 - **Six months ahead there is nothing to compare with:** FEWS NET had no projection on file reaching *t + 6* in this benchmark. Earlier "model-only" counts (80 of 247 onsets) compared the model's 3–9-month watchlist with FEWS NET's 4-month projections; that is not a like-for-like test and is no longer quoted.
 
+### Does the model add anything *on top of* FEWS NET? ([notebook 16](notebooks/16_fewsnet_value.py))
+
+Same rows as above, issued 2020–2025: 6,749 onset-eligible area-months with a FEWS NET projection, 676 onsets. FEWS NET is used as published; the model gets every input 1 month late. "Stacked" is a logistic regression on the model's risk plus FEWS NET's projected share and flag, refitted each year on earlier years only. "FEWS NET first" keeps FEWS NET's list on top and lets the model order areas inside and below it. Intervals are 95%, from a block bootstrap over issue months.
+
+| AP (3 months ahead) | Scored on FEWS NET's later analyses | Scored on independent IPC analyses (1,233 rows, 103 onsets) |
+|---|---|---|
+| Base rate | .100 | .084 |
+| FEWS NET flag (0/1) | .473 | .164 |
+| **FEWS NET projected share** (a ranking) | **.561** | .226 |
+| Model alone | .263 | .221 |
+| FEWS NET first, model inside | .517 (−.09 to +.01 vs share) | .249 (−.03 to +.07) |
+| Stacked | .494 (−.11 to −.01) | **.291 (+.02 to +.11)** |
+
+- **Graded on FEWS NET's own analyses, the model adds nothing.** FEWS NET's projected share is the best ranking. Adding the model does not help, and the stacked version is slightly worse. The model cannot tell FEWS NET's hits from its false alarms: among the areas FEWS NET flagged, the model's AP is .59 against a base rate of .60.
+- **Where it helps is the areas FEWS NET did not flag.** Their base rate is 3%, and the model ranks them at 2.4× that (AP .071). A top-10% list over just those areas (576 extra flags over six years) finds 42 of the 175 onsets FEWS NET missed (24%), at 7% precision.
+- **Graded on independent IPC analyses, the combination beats FEWS NET alone:** AP .29 vs .23, and the interval excludes zero. The stacker was fitted on FEWS NET's labels, not IPC's, so this gain was not tuned to IPC. Among areas FEWS NET did not flag, the model's AP is .17 against a base rate of .058 (2.9×), and 100 extra flags catch 13 of the 63 onsets FEWS NET missed. The IPC sample is small and concentrated in Chad, Nigeria and Kenya (see above), so read this as "suggestive".
+- **What this means:** the model is not a better forecaster than FEWS NET, and it is not a way to re-rank FEWS NET's list. Its plausible use is as a **second-look list** for the areas FEWS NET has not flagged, at low precision.
+
 ### Does it work in a country it has never seen? ([notebook 13](notebooks/13_country_holdout.py))
 
 The 23 countries are split into 5 folds, mixed by region; each fold is left out of training in turn and predicted from the others (same rolling origin, same model). A second test leaves out a whole region at a time. Both are compared with the pooled model on identical rows.
@@ -198,6 +216,7 @@ notebooks/12_fair_backtest.py  fair head-to-head vs FEWS NET, independent IPC ch
 notebooks/13_country_holdout.py  country and region hold-out
 notebooks/14_evaluation_checks.py  publication-lag test, per-country skill, watchlist recall, onset episodes
 notebooks/15_watchlist_allocation.py  global vs per-country watchlist shares at equal budget (src/watchlist.py)
+notebooks/16_fewsnet_value.py  FEWS NET alone vs model vs stacked combination, residual skill (src/fewsnet_value.py)
 data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
 data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
