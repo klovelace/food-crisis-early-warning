@@ -59,6 +59,11 @@ NAME_OVERRIDES = {
     ("YEM", "amanatalasimah"): "sanaacity", ("YEM", "addhale"): "addali", ("YEM", "aldhale"): "addali",
     # Burundi's 2025 reform merged 18 provinces into 5; old names that are not also a commune name
     ("BDI", "bujumburarural"): "bujumbura", ("BDI", "bujumburamairie"): "bujumbura", ("BDI", "karuzi"): "gitega",
+    ("BDI", "bubanza"): "bujumbura", ("BDI", "cibitoke"): "bujumbura", ("BDI", "muramvya"): "gitega",
+    ("BDI", "mwaro"): "gitega", ("BDI", "kayanza"): "butanyerera", ("BDI", "kirundo"): "butanyerera",
+    ("BDI", "ngozi"): "butanyerera", ("BDI", "cankuzo"): "buhumuza", ("BDI", "muyinga"): "buhumuza",
+    ("BDI", "ruyigi"): "buhumuza", ("BDI", "bururi"): "burunga", ("BDI", "makamba"): "burunga",
+    ("BDI", "rutana"): "burunga", ("BDI", "rumonge"): "burunga",
     # DR Congo: FEWS NET uses English names for some provinces
     ("COD", "southkivu"): "sudkivu", ("COD", "northkivu"): "nordkivu",
     ("COD", "southubangi"): "sudubangi", ("COD", "northubangi"): "nordubangi",
@@ -67,6 +72,9 @@ NAME_OVERRIDES = {
     ("BFA", "centrenord"): "koulse", ("BFA", "sahel"): "liptako", ("BFA", "centreest"): "nakambe",
     ("BFA", "est"): "goulmou", ("BFA", "plateaucentral"): "oubri", ("BFA", "boucledumouhoun"): "bankui",
     ("BFA", "centreouest"): "nando",
+    # regions that kept their territory under a new name (HAPI IPC and prices still use the old names)
+    ("BFA", "hautsbassins"): "guiriko", ("BFA", "cascades"): "tannounyan", ("BFA", "sudouest"): "djoro",
+    ("BFA", "nord"): "yaadga", ("BFA", "centre"): "kadiogo", ("BFA", "centresud"): "nazinon",
     # Chad: Ennedi split in 2012 into Ennedi Est and Ouest; the old capital Fada is in Ennedi Ouest.
     # Left unmatched (2011 only, split regions): Mayo-Kebbi, B.E.T.; Mauritania's Nouakchott (split into three in 2014).
     ("TCD", "ennedi"): "ennediouest",
@@ -230,10 +238,26 @@ def fewsnet_admin1():
 
 # COMMAND ----------
 
+def _fix_placeholder_admin1(df):
+    """HAPI files areas whose old admin-1 no longer exists under '<ISO3>-XXX' with the old name, e.g. Burkina Faso's
+    Est, Sahel and Boucle du Mouhoun after the 2025 reform (most of the country's ACLED events). Match those rows by
+    name to a current admin-1, with the same NAME_OVERRIDES as the FEWS NET labels."""
+    a = (spark.read.table(f"{B}.admin1").where(F.col("reference_period_end").isNull())
+         .select(F.col("location_code").alias("_ploc"), norm(F.col("name")).alias("_pnorm"), F.col("code").alias("_pcode"))
+         .dropDuplicates(["_ploc", "_pnorm"]))
+    ov = F.create_map([F.lit(x) for (loc, n), t in NAME_OVERRIDES.items() for x in (f"{loc}|{n}", t)])
+    n = norm(F.col("admin1_name"))
+    df = df.withColumn("_pkey", F.coalesce(ov[F.concat_ws("|", "location_code", n)], n))
+    df = df.join(a, (df.location_code == a._ploc) & (df._pkey == a._pnorm), "left")
+    return (df.withColumn("admin1_code", F.when(F.col("admin1_code").endswith("-XXX") & F.col("_pcode").isNotNull(),
+                                                F.col("_pcode")).otherwise(F.col("admin1_code")))
+              .drop("_pkey", "_ploc", "_pnorm", "_pcode"))
+
+
 @dlt.table(comment="HDX HAPI IPC (2021+): population fraction in Phase 3+ per admin-1 × period × type")
 @dlt.expect_or_drop("valid_fraction", "frac_phase3plus BETWEEN 0 AND 1")
 def ipc_admin1():
-    i = spark.read.table(f"{B}.ipc")
+    i = _fix_placeholder_admin1(spark.read.table(f"{B}.ipc"))
     return (i.where((F.col("admin_level") == 1) & (F.col("ipc_phase") == "3+"))
             .select("location_code", "admin1_code", "admin1_name",
                     F.regexp_replace("ipc_type", " ", "_").alias("ipc_type"),
@@ -246,17 +270,44 @@ def ipc_admin1():
 
 # COMMAND ----------
 
+# HDX (WFP) district codes that predate a boundary reform. Exact codes win over the HAPI admin-2 lookup, because
+# some old codes were reused for a different place (Mali's ML0901 was Bamako, it is now a Taoudenni district).
+DISTRICT_ADMIN1 = {
+    "ML0901": "ML20",                                                   # Bamako (9 CHIRPS cells)
+    # Madagascar 2021: Vatovavy-Fitovinany (MG23) split; Ambatosoa (MG34) carved from Analanjirofo (MG32)
+    "MG23206": "MG26", "MG23207": "MG26", "MG23209": "MG26",            # Ifanadiana, Nosy-Varika, Mananjary
+    "MG23210": "MG27", "MG23211": "MG27", "MG23212": "MG27",            # Manakara, Ikongo, Vohipeno
+    "MG32303": "MG34", "MG32304": "MG34",                               # Maroantsetra, Mananara-Avaratra
+}
+# Code prefixes of old regions/provinces -> current admin-1 (whole old unit to one new one; approximate where split).
+DISTRICT_PREFIX_ADMIN1 = {
+    # Burkina Faso 2025: the three regions that were split go to the region holding the old capital, the same rule
+    # the FEWS NET labels use (NAME_OVERRIDES); the regions that survived kept their codes and match directly
+    "BF46": "BF62", "BF52": "BF63", "BF56": "BF64",                     # Boucle du Mouhoun, Est, Sahel
+    # Burundi 2025: 18 provinces -> 5. HDX numbers the old provinces alphabetically, then Bujumbura Mairie and
+    # Rumonge (checked against the number of communes in each)
+    "BDI001": "BI2", "BDI002": "BI2", "BDI005": "BI2", "BDI017": "BI2",  # Bubanza, Bujumbura Rural, Cibitoke, Mairie
+    "BDI006": "BI5", "BDI007": "BI5", "BDI011": "BI5", "BDI013": "BI5",  # Gitega, Karuzi, Muramvya, Mwaro
+    "BDI008": "BI4", "BDI009": "BI4", "BDI014": "BI4",                  # Kayanza, Kirundo, Ngozi
+    "BDI004": "BI1", "BDI012": "BI1", "BDI016": "BI1",                  # Cankuzo, Muyinga, Ruyigi
+    "BDI003": "BI3", "BDI010": "BI3", "BDI015": "BI3", "BDI018": "BI3",  # Bururi, Makamba, Rutana, Rumonge
+}
+
+
 def _with_admin1(r):
-    """District p-code (HDX WFP files) -> current admin-1 via HAPI admin-2 metadata. The HDX files still use
-    pre-2023 Ethiopian codes for some former-SNNPR zones: ET16xx -> Sidama (ET16); the rest of ET07xx -> South
-    Ethiopia (ET08), since the zones that moved to Central and South West Ethiopia match directly."""
+    """District p-code (HDX WFP files) -> current admin-1 via HAPI admin-2 metadata, with the fixes above. The HDX
+    files also still use pre-2023 Ethiopian codes for some former-SNNPR zones: ET16xx -> Sidama (ET16); the rest of
+    ET07xx -> South Ethiopia (ET08), since the zones that moved to Central and South West Ethiopia match directly."""
     a2 = (spark.read.table(f"{B}.admin2").where(F.col("reference_period_end").isNull())
           .select(F.col("code").alias("PCODE"), F.col("admin1_code").alias("a2_admin1")).dropDuplicates(["PCODE"]))
+    exact = F.create_map([F.lit(x) for kv in DISTRICT_ADMIN1.items() for x in kv])
     return (r.join(a2, "PCODE", "left")
              .withColumn("admin1_code", F.coalesce(
+                 exact[F.col("PCODE")],
                  "a2_admin1",
                  F.when(F.col("PCODE").startswith("ET16"), F.lit("ET16")),
-                 F.when(F.col("PCODE").startswith("ET07"), F.lit("ET08"))))
+                 F.when(F.col("PCODE").startswith("ET07"), F.lit("ET08")),
+                 *[F.when(F.col("PCODE").startswith(old), F.lit(new)) for old, new in DISTRICT_PREFIX_ADMIN1.items()]))
              .drop("a2_admin1"))
 
 
@@ -301,7 +352,7 @@ STAPLES = ["cereals and tubers", "pulses and nuts", "oil and fats"]
 @dlt.table(comment="Monthly staple-price changes per admin-1 (median across market × commodity series, log scale)")
 @dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
 def prices_admin1_month():
-    p = (spark.read.table(f"{B}.food_prices")
+    p = (_fix_placeholder_admin1(spark.read.table(f"{B}.food_prices"))
          .where(F.col("commodity_category").isin(STAPLES) & (F.col("price_type") == "Retail")
                 & F.col("price_flag").startswith("actual") & (F.col("price") > 0))
          .withColumn("month", F.trunc(F.to_date("reference_period_start"), "month"))
@@ -340,7 +391,7 @@ def _remap_snnpr(df):
 @dlt.expect("non_negative", "events_total >= 0 AND fatalities_political_violence >= 0")
 def conflict_admin1_month():
     c = spark.read.table(f"{B}.conflict").withColumn("month", F.trunc(F.to_date("reference_period_start"), "month"))
-    c = _remap_snnpr(c)
+    c = _fix_placeholder_admin1(_remap_snnpr(c))
     # use the most detailed admin level each country reports, to avoid double counting
     lvl = c.groupBy("location_code").agg(F.max("admin_level").alias("use_level"))
     c = c.join(lvl, "location_code").where(F.col("admin_level") == F.col("use_level"))
@@ -385,7 +436,7 @@ if _table_exists(f"{B}.idps"):
     @dlt.expect_or_drop("has_admin1", "admin1_code IS NOT NULL")
     @dlt.expect("non_negative", "idps >= 0")
     def idps_admin1_month():
-        d = _remap_snnpr(spark.read.table(f"{B}.idps").where(F.col("admin_level") >= 1))
+        d = _fix_placeholder_admin1(_remap_snnpr(spark.read.table(f"{B}.idps").where(F.col("admin_level") >= 1)))
         # dated one month after the reference period ends: DTM rounds are published with a lag, and a forecast
         # issued at t must not use a round that wasn't out yet
         d = d.withColumn("month", F.trunc(F.add_months(F.to_date(
