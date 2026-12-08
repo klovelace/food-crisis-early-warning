@@ -111,6 +111,22 @@ The 23 countries are split into 5 folds, mixed by region; each fold is left out 
 - **Some countries need their own history:** Nigeria drops from .34 to .15 (base rate .04), Afghanistan from .22 to .18. Others hold up or improve slightly (Sudan .44 → .49, Ethiopia .31 → .31, Guatemala .42 → .46).
 - **Region hold-out scores about the same as country hold-out** (.293 vs .285). Each region fold trains six separate models, so the two are not strictly comparable; read both as "most skill transfers", not as a ranking.
 
+### Does it lean on knowing the country? ([notebook 18](notebooks/18_no_country_identity.py))
+
+Every model above one-hot encodes the country code, so it can learn "Somalia is risky" as a constant. Here the same model was retrained without it, using only rainfall, vegetation, conflict, prices, season and the area's own FEWS NET history. Both versions get every input 1 month late and are scored on identical rows:
+
+| 3 months ahead | AP | Median country AP | Watchlist precision | Distinct onsets caught (of 651) | Countries with recall under 10% |
+|---|---|---|---|---|---|
+| Pooled, with country | **.317** | .316 | .353 | 286 | 4 of 19 |
+| Pooled, no country | .291 (−.04 to −.01) | **.323** | .332 | 283 | 3 |
+| Country held out, with country | .264 | .318 | .295 | 260 | 4 |
+| Country held out, no country | .257 (−.014 to −.001) | .292 | .284 | 250 | 3 |
+
+- **The country code mostly buys between-country base rates, not within-country skill.** Dropping it lowers pooled AP by .026 (.019 at 6 months), and the interval excludes zero. Yet the median country's own AP goes up slightly (.316 → .323; .276 → .310 at 6 months). The code helps the model decide *which countries* to rank high, not which areas inside a country.
+- **It explains part of the hold-out gap.** Without the code, losing a country's history costs .034 AP instead of .053 at 3 months, and .035 instead of .061 at 6 months. At 6 months the no-country model even edges ahead when the country is held out (.270 vs .263, interval −.001 to +.016) and catches more distinct onsets (287 vs 256).
+- **Per country it cuts both ways.** Without the code, Nigeria's AP halves (.26 → .13) while its watchlist recall rises from 3% to 19%; Burkina Faso (.51 → .65) and Zimbabwe (.50 → .57) improve; Guatemala drops (.40 → .34).
+- **What this means:** keep the country code for the pooled forecast, where it adds detectable skill. For a country with little or no history, a no-country model is the more honest choice: it is .007 worse at 3 months and .007 better at 6.
+
 ### Predicting the Phase 3+ share instead of the 0/1 label ([notebook 17](notebooks/17_share_target.py))
 
 The onset label only says whether an area crossed the 20% line, so an area going from 0% to 19% counts the same as one staying at 0% (about 2,000 eligible rows a horizon land in between). A regressor trained on the future share itself (same rows, folds, features and trees; every input 1 month late) was judged on the same onset label:
@@ -231,6 +247,7 @@ notebooks/14_evaluation_checks.py  publication-lag test, per-country skill, watc
 notebooks/15_watchlist_allocation.py  global vs per-country watchlist shares at equal budget (src/watchlist.py)
 notebooks/16_fewsnet_value.py  FEWS NET alone vs model vs stacked combination, residual skill (src/fewsnet_value.py)
 notebooks/17_share_target.py  Phase 3+ share regressor vs onset classifier vs blend (src/share_target.py)
+notebooks/18_no_country_identity.py  onset model with vs without the country code, pooled and held out
 data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
 data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
