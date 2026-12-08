@@ -111,6 +111,19 @@ The 23 countries are split into 5 folds, mixed by region; each fold is left out 
 - **Some countries need their own history:** Nigeria drops from .34 to .15 (base rate .04), Afghanistan from .22 to .18. Others hold up or improve slightly (Sudan .44 → .49, Ethiopia .31 → .31, Guatemala .42 → .46).
 - **Region hold-out scores about the same as country hold-out** (.293 vs .285). Each region fold trains six separate models, so the two are not strictly comparable; read both as "most skill transfers", not as a ranking.
 
+### Predicting the Phase 3+ share instead of the 0/1 label ([notebook 17](notebooks/17_share_target.py))
+
+The onset label only says whether an area crossed the 20% line, so an area going from 0% to 19% counts the same as one staying at 0% (about 2,000 eligible rows a horizon land in between). A regressor trained on the future share itself (same rows, folds, features and trees; every input 1 month late) was judged on the same onset label:
+
+| AP (interval vs classifier) | 3 months | 6 months |
+|---|---|---|
+| Onset classifier (current) | .317 | .324 |
+| Share regressor | .311 (−.02 to +.01) | .337 (−.01 to +.03) |
+| Blend of the two rankings | .320 (−.003 to +.011) | **.339 (+.004 to +.024)** |
+
+- **The share target alone is no better.** It ties with the classifier at both horizons. It does predict the share itself moderately well (Spearman .45, mean absolute error .10).
+- **Blending the two helps slightly at 6 months only:** AP rises by .015 and watchlist precision from .359 to .375, with an interval just above zero; 3 months is unchanged. That is one positive result out of four comparisons, so it is not yet a reason to change the registered model.
+
 ### What the conflict and displacement features added (four-country stage)
 
 - **Name matching:** FEWS NET names were already fully matched. HDX HAPI files all former-SNNPR zones under one region code; the pipeline now re-assigns them to Central, South, South West Ethiopia and Sidama by zone name. It also revealed that **HAPI's ACLED series has zero events for every former-SNNPR zone, 2015–2026**, a source gap that only ACLED's own API could fill.
@@ -217,6 +230,7 @@ notebooks/13_country_holdout.py  country and region hold-out
 notebooks/14_evaluation_checks.py  publication-lag test, per-country skill, watchlist recall, onset episodes
 notebooks/15_watchlist_allocation.py  global vs per-country watchlist shares at equal budget (src/watchlist.py)
 notebooks/16_fewsnet_value.py  FEWS NET alone vs model vs stacked combination, residual skill (src/fewsnet_value.py)
+notebooks/17_share_target.py  Phase 3+ share regressor vs onset classifier vs blend (src/share_target.py)
 data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
 data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
