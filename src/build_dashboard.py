@@ -87,8 +87,8 @@ def table(name, ds, cols, title, pos, **kw):
 
 ABOUT = [
     "**Watchlist** = the 10% of areas not yet in IPC Phase 3+ with the highest model risk of being in Phase 3+ "
-    "at FEWS NET's analysis about 3 or 6 months out. In the 2019–2025 backtest, about 4 in 10 watchlisted areas "
-    "really moved into Phase 3+ (3× chance). ",
+    "at FEWS NET's analysis about 3 or 6 months out. In the 2019–2025 backtest across 23 countries, nearly 4 in 10 "
+    "watchlisted areas really moved into Phase 3+ (about 3× chance). ",
     "Open data only (CHIRPS rainfall, MODIS NDVI, ACLED conflict, WFP prices). "
     "It complements FEWS NET and does not replace it.",
 ]
@@ -98,7 +98,8 @@ FAIR_NOTE = [
     "Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair "
     "6-month comparison.\n\n",
     "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses "
-    "(2021 onward, a small sample) the two are level. The model's value is as a second opinion, not a replacement.",
+    "(2021 onward, 1,125 area-months) the two are level. With a country left out of training the model keeps most of "
+    "its skill (PR-AUC .35 to .29). Its value is as a second opinion, not a replacement.",
 ]
 
 page1 = [
@@ -167,7 +168,7 @@ page2 = [
                           "color": {"fieldName": "horizon_months", "scale": {"type": "categorical"},
                                     "legend": {"title": "Horizon (months)"}}}},
            (6, 12, 6, 6)),
-    filt("filter_area", HIST, "area", "Area", (0, 18, 3, 2), single=True, default="Turkana"),
+    filt("filter_area", HIST, "area", "Area", (0, 18, 3, 2), single=True, default="Mandera"),
     widget("line_area_history", HIST, ["month", "avg(share_units_phase3plus)", "avg(onset_risk_6m)"],
            {"frame": frame("Area history: Phase 3+ share vs 6-month onset risk",
                            "Risk is out of sample and shown only while the area is not in Phase 3+"),
