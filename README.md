@@ -12,12 +12,39 @@ Forecasts which areas of 23 FEWS NET countries (East, Central, West and Southern
 
 ## Results (out of sample, forecasts issued 2019–2025)
 
+**What is predicted:** for an admin-1 area that is *not* in crisis at issue month *t*, will FEWS NET's next analysis on or after *t* + 3 (or *t* + 6) months put it in Phase 3+ (at least 20% of its units at Phase 3 or worse)? That is an **onset**. Skill is measured as **average precision (AP)**, the area under the precision-recall curve: a random ranking scores the base rate, which is .113 at 3 months and .121 at 6 months.
+
+The headline numbers below use the strictest information rule in [notebook 14](notebooks/14_evaluation_checks.py): every input, including FEWS NET's own last analysis, is delayed by one month.
+
 | Question | Answer |
 |---|---|
-| Does the model beat "no change" on every area? | **No.** Persistence wins on all rows (accuracy .865 vs .836 at 3 months): most areas stay in the phase they are in. The useful question is *onset*. |
-| Can it rank where onsets will happen? | Onset PR-AUC **0.35** at 3 months and **0.33** at 6 months, about **3× the base rate** (0.11–0.12). Adding vegetation (NDVI) or the extra conflict and displacement signals below moves it by less than .01 (.345 to .350 at 3 months), while crisis in bordering areas (`src/admin1_neighbours.py`, .335) and El Niño / La Niña (`src/climate_indices.py`, .310) made it worse: honest null results. ENSO has had only a handful of events since 2015, so the model mostly learns which years were bad. |
-| How often is the watchlist right? | Of areas on the top-10% watchlist, **38.2%** moved into Phase 3+ within 3 months (**3.4× chance**) and **36.5%** within 6 months (**3.0×**). |
-| Does it work in a country it has never seen? | **Mostly.** With each country held out of training, PR-AUC drops from .35 to .29 and watchlist precision from 38% to 32%, still 2.5× the base rate ([notebook 13](notebooks/13_country_holdout.py)). |
+| Can it rank where onsets will happen? | Onset AP is **0.32** at both 3 and 6 months, about **2.7–2.8× the base rate**. It is .350 and .333 if each FEWS NET analysis counts as public from its first month (see below). Within countries, the median country AP is .32 at 3 months (interquartile range .21–.50), and 18 of the 19 countries with onsets score above their own base rate. |
+| How often is the watchlist right? | Of areas on the monthly top-10% watchlist, **35%** moved into Phase 3+ within 3 months (**3.1× chance**) and **36%** within 6 months (**3.0×**). |
+| How many onsets does it catch? | **Fewer than half.** The watchlist holds **31%** of onset area-months at 3 months (29% at 6 months). Counted as distinct onsets (one area, one FEWS NET analysis), it flagged **286 of 651 (44%)** at least once in the months before, and 292 of 659 at 6 months. |
+| Did extra data help? | **No.** Adding vegetation (NDVI) or the extra conflict and displacement signals below moves AP by less than .01 (.345 to .350 at 3 months). Crisis in bordering areas (`src/admin1_neighbours.py`, .335) and El Niño / La Niña (`src/climate_indices.py`, .310) made it worse: honest null results. ENSO has had only a handful of events since 2015, so the model mostly learns which years were bad. |
+| Does it work in a country it has never seen? | **Mostly.** With each country held out of training, AP drops from .35 to .29 and watchlist precision from 38% to 32%, still 2.5× the base rate ([notebook 13](notebooks/13_country_holdout.py)). |
+
+Accuracy on *all* rows is not the target. Simply predicting "no change" is right 86.5% of the time at 3 months, against the model's 83.6%, because most areas stay in the phase they are in.
+
+### Is the backtest honest about what was known? ([notebook 14](notebooks/14_evaluation_checks.py))
+
+The FEWS NET data carries no publication dates: `reporting_date` equals the analysis month on all 15,085 rows, and nothing is revised. So far, each analysis has been used from the first month of its period, although FEWS NET posts analyses some weeks later. Notebook 14 re-runs the best model on the same rows and onsets, with only the information delayed:
+
+| Information rule | AP, 3 months | AP, 6 months | Watchlist precision (3 / 6 months) | Onsets caught (3 months) |
+|---|---|---|---|---|
+| As published from the first month (used before) | .350 | .333 | .382 / .365 | 305 of 651 |
+| FEWS NET state 1 month late | .327 | .336 | .368 / .373 | 302 |
+| FEWS NET state 2 months late | .326 | .327 | .358 / .360 | 284 |
+| **Every input 1 month late** (headline) | **.317** | **.324** | **.353 / .359** | **286** |
+
+- **The lag costs about .03 AP at 3 months and almost nothing at 6 months.** Short-range skill leans on FEWS NET's latest analysis, so assuming instant publication inflated it a little. The ranking survives: 2.8× the base rate at its strictest.
+- **The other sections still use the as-published features.** These are the head-to-head with FEWS NET, the IPC check and the country hold-out, so their model numbers are slightly flattering. The gap behind FEWS NET is, if anything, a little larger than shown.
+
+### Skill by country (3 months, as published; `gold.eval_by_country`)
+
+- **Lift over the base rate is highest where onsets are rare:** Mali 12.8×, Nigeria 8.2×, Cameroon 8.0×, Niger 7.1×. It is lowest where crisis is common: Haiti 1.1×, Somalia 1.3×, Afghanistan 1.3×. Here AP is high (Haiti .78, Somalia .62) but close to the base rate.
+- **Recall is uneven:** one global top-10% list catches 91% of Haiti's onset area-months and 77% of Zimbabwe's. It catches only 10% of Ethiopia's, 9% of Madagascar's, 7% of Nigeria's and 3% of Chad's. Countries with many areas and moderate risk rarely make a list that Somalia, Sudan and Afghanistan fill first.
+- Burundi and Uganda had no onsets in the test years, and South Sudan only five (all its rows were onsets), so they are not scored.
 
 ### Fair head-to-head with FEWS NET ([notebook 12](notebooks/12_fair_backtest.py))
 
@@ -34,27 +61,27 @@ Same rows, same 3-month horizon, and each month the model may flag only as many 
 | | difference (model − FEWS NET) | −.05 to +.06 | −.06 to +.08 | |
 
 - **On equal terms FEWS NET is clearly better** when graded on its own analyses, and the gap widened as the model went from four countries to 23 (precision .42 → .34). Reading both lists catches 77% of onsets instead of 68%, for twice the flags.
-- **Against independent IPC analyses the two are level:** both catch the same 40 of 103 onsets with the same 138 flags (precision .29), and both 95% intervals include zero. With 23 countries the IPC sample is about four times larger than before (1,233 rows), and the tie held. Part of FEWS NET's edge may come from being graded on its own classifications.
+- **Against independent IPC analyses there is no detectable difference:** both catch the same 40 of 103 onsets with the same 138 flags (precision .29), and the 95% interval for the difference runs from −.05 to +.06. That is a small sample, not proof of a tie. It is also uneven: Chad, Nigeria and Kenya make up 700 of the 1,233 rows, and 60 of the 103 onsets are in Kenya, Somalia and Chad (Burkina Faso adds 108 rows with no onsets). The sample covers only the areas and months that HAPI's IPC data shares with FEWS NET, 2021 onward, 3 months ahead. Part of FEWS NET's edge may come from being graded on its own classifications.
 - **Six months ahead there is nothing to compare with:** FEWS NET had no projection on file reaching *t + 6* in this benchmark. Earlier "model-only" counts (80 of 247 onsets) compared the model's 3–9-month watchlist with FEWS NET's 4-month projections; that is not a like-for-like test and is no longer quoted.
 
 ### Does it work in a country it has never seen? ([notebook 13](notebooks/13_country_holdout.py))
 
 The 23 countries are split into 5 folds, mixed by region; each fold is left out of training in turn and predicted from the others (same rolling origin, same model). A second test leaves out a whole region at a time. Both are compared with the pooled model on identical rows.
 
-| 3 months ahead (15,658 area-months, 1,768 onsets, base rate .113) | PR-AUC | Watchlist precision |
+| 3 months ahead (15,658 area-months, 1,768 onsets, base rate .113) | AP | Watchlist precision |
 |---|---|---|
 | Pooled (every country's past in training) | .350 | .382 |
 | Country held out | .285 | .319 |
 | Whole region held out | .293 | .321 |
 
-- **Most of the skill transfers.** Not having a country's own history costs about a sixth of the PR-AUC; the held-out model is still 2.5× the base rate. The 6-month results are similar (.333 → .269).
+- **Most of the skill transfers.** Not having a country's own history costs about a sixth of the AP; the held-out model is still 2.5× the base rate. The 6-month results are similar (.333 → .269).
 - **Some countries need their own history:** Nigeria drops from .34 to .15 (base rate .04), Afghanistan from .22 to .18. Others hold up or improve slightly (Sudan .44 → .49, Ethiopia .31 → .31, Guatemala .42 → .46).
 - **Region hold-out scores about the same as country hold-out** (.293 vs .285). Each region fold trains six separate models, so the two are not strictly comparable; read both as "most skill transfers", not as a ranking.
 
 ### What the conflict and displacement features added (four-country stage)
 
 - **Name matching:** FEWS NET names were already fully matched. HDX HAPI files all former-SNNPR zones under one region code; the pipeline now re-assigns them to Central, South, South West Ethiopia and Sidama by zone name. It also revealed that **HAPI's ACLED series has zero events for every former-SNNPR zone, 2015–2026**, a source gap that only ACLED's own API could fill.
-- **New signals:** IOM DTM displacement (via HAPI), violence against civilians, fatality escalation. **No gain:** PR-AUC .388 → .389 at 3 months and .383 → .365 at 6 months; the Tigray, Afar and Amhara onsets of 2020–22 were still missed (1 of 6 and 2 of 8 watchlisted, unchanged). With 23 countries the expanded features edge ahead at 3 months (.350 vs .345 for base + NDVI), so the registered 3-month model now uses them; the 6-month model stays base + NDVI. Both choices are within noise.
+- **New signals:** IOM DTM displacement (via HAPI), violence against civilians, fatality escalation. **No gain:** AP .388 → .389 at 3 months and .383 → .365 at 6 months; the Tigray, Afar and Amhara onsets of 2020–22 were still missed (1 of 6 and 2 of 8 watchlisted, unchanged). With 23 countries the expanded features edge ahead at 3 months (.350 vs .345 for base + NDVI), so the registered 3-month model now uses them; the 6-month model stays base + NDVI. Both choices are within noise.
 
 ### Case studies
 
@@ -63,7 +90,7 @@ The 23 countries are split into 5 folds, mixed by region; each fold is left out 
 
 ![Track record: fair head-to-head with FEWS NET (same rows, same alert budget, 3 months ahead), the gap with 95% intervals, who caught each onset, watchlist hit rate](docs/dashboard_track_record.png)
 
-*Dashboard page 2 shows the notebook 12 comparison: FEWS NET is ahead when scored on its own later analyses, and level with the model when scored on independent IPC analyses.*
+*Dashboard page 2 shows the notebook 12 comparison: FEWS NET is ahead when scored on its own later analyses, and not detectably different from the model when scored on independent IPC analyses (a small sample).*
 
 ### Limits
 
@@ -152,7 +179,9 @@ notebooks/08_backtest_case_studies.py  watchlist skill, lead time per onset vs F
 notebooks/09_dashboard_views.py  documented gold.dash_* views for the AI/BI dashboard and Genie
 notebooks/10_deploy_dashboard.py push dashboards/early_warning.lvdash.json to the workspace and publish
 notebooks/11_create_job.py    monthly refresh Job as code (6 serverless tasks, 25th of each month)
-notebooks/12_fair_backtest.py  fair head-to-head vs FEWS NET, independent IPC check, expansion ablation
+notebooks/12_fair_backtest.py  fair head-to-head vs FEWS NET, independent IPC check (with coverage), expansion ablation
+notebooks/13_country_holdout.py  country and region hold-out
+notebooks/14_evaluation_checks.py  publication-lag test, per-country skill, watchlist recall, onset episodes
 data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
 data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
