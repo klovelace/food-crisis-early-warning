@@ -41,7 +41,9 @@ TEST_YEARS = list(range(2019, 2026))
 TRAIN_START = "2015-01-01"
 FEATURE_SETS = {"base": ew.BASE_FEATURES, "base+ndvi": ew.BASE_FEATURES + ew.NDVI_FEATURES,
                 # expansion: civilian targeting, fatality escalation and displacement (aimed at conflict-driven onsets)
-                "expanded": ew.BASE_FEATURES + ew.CONFLICT_FEATURES + ew.IDP_FEATURES}
+                "expanded": ew.BASE_FEATURES + ew.CONFLICT_FEATURES + ew.IDP_FEATURES,
+                # crisis in bordering areas (src/admin1_neighbours.py)
+                "base+neighbours": ew.BASE_FEATURES + ew.NEIGHBOUR_FEATURES}
 MODELS = ["logreg", "hgb"]
 
 user = spark.sql("SELECT current_user()").first()[0]
@@ -63,6 +65,8 @@ bench["month"] = pd.to_datetime(bench["month"])
 num_cols = sorted(set(ew.BASE_FEATURES + ew.NDVI_FEATURES + ew.CONFLICT_FEATURES + ew.IDP_FEATURES
                      + ["cur_phase3plus"]))
 df[num_cols] = df[num_cols].astype("float64")
+df = ew.add_neighbour_features(df, pd.read_csv(os.path.abspath("../data/admin1_neighbours.csv")))
+print(f"neighbour features: {df.nb_frac_phase3plus.notna().mean():.0%} of area-months")
 ndvi_cov = df["ndvi_anom"].notna().mean()
 print(f"{len(df):,} area-months; NDVI coverage {ndvi_cov:.0%}; displacement coverage {df.has_idp_data.mean():.0%}; "
       f"civilian-targeting coverage {df.conflict_civilian_3m_log.notna().mean():.0%}")

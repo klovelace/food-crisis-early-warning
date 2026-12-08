@@ -27,8 +27,34 @@ NDVI_FEATURES = ["ndvi_anom", "ndvi_anom_3m_mean", "ndvi_anom_6m_min", "ndvi_ano
 # Expansion (aimed at conflict-driven onsets): violence against civilians, fatality escalation, displacement
 CONFLICT_FEATURES = ["conflict_civilian_3m_log", "conflict_fatalities_3m_vs_prior12m", "conflict_fatalities_6m_max_log"]
 IDP_FEATURES = ["idp_log", "idp_log_change_6m", "has_idp_data"]
+# Neighbouring areas (data/admin1_neighbours.csv, across borders too): crises spread through markets, displacement
+# and drought belts. All use the neighbours' own state at the issue month, so nothing comes from the future.
+NEIGHBOUR_FEATURES = ["nb_frac_phase3plus", "nb_mean_share_phase3plus", "nb_max_share_phase3plus",
+                      "nb_frac_phase3plus_change_6m"]
 CATEGORICAL = ["location_code"]
 SEED = 42
+
+
+def add_neighbour_features(df: pd.DataFrame, neighbours: pd.DataFrame) -> pd.DataFrame:
+    """Add NEIGHBOUR_FEATURES to an area-month frame (needs admin1_code, month, cur_phase3plus,
+    cur_share_phase3plus). neighbours: admin1_code, neighbour_code. Areas whose neighbours have no analysis that
+    month get NaN (gradient boosting handles it; logistic regression imputes)."""
+    state = df[["admin1_code", "month", "cur_phase3plus", "cur_share_phase3plus"]].rename(
+        columns={"admin1_code": "neighbour_code"})
+    nb = neighbours.merge(state, on="neighbour_code")
+    agg = (nb.groupby(["admin1_code", "month"])
+             .agg(nb_frac_phase3plus=("cur_phase3plus", "mean"),
+                  nb_mean_share_phase3plus=("cur_share_phase3plus", "mean"),
+                  nb_max_share_phase3plus=("cur_share_phase3plus", "max"))
+             .reset_index())
+    prior = agg[["admin1_code", "month", "nb_frac_phase3plus"]].rename(columns={"nb_frac_phase3plus": "_prior"})
+    prior["month"] = prior["month"] + pd.DateOffset(months=6)
+    agg = agg.merge(prior, on=["admin1_code", "month"], how="left")
+    agg["nb_frac_phase3plus_change_6m"] = agg["nb_frac_phase3plus"] - agg.pop("_prior")
+    out = df.drop(columns=[c for c in NEIGHBOUR_FEATURES if c in df.columns]).merge(
+        agg, on=["admin1_code", "month"], how="left")
+    out[NEIGHBOUR_FEATURES] = out[NEIGHBOUR_FEATURES].astype("float64")
+    return out
 
 
 def make_model(kind: str, numeric: list[str]) -> Pipeline:
