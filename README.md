@@ -14,10 +14,10 @@ Forecasts which areas of 23 FEWS NET countries (East, Central, West and Southern
 
 | Question | Answer |
 |---|---|
-| Does the model beat "no change" on every area? | **No.** Persistence wins on all rows (accuracy .865 vs .834 at 3 months): most areas stay in the phase they are in. The useful question is *onset*. |
-| Can it rank where onsets will happen? | Onset PR-AUC **0.35** at 3 months and **0.33** at 6 months, about **3× the base rate** (0.11–0.12). Adding vegetation (NDVI) barely helped (.346 → .348), and neither did the extra conflict and displacement signals below: honest null results. |
-| How often is the watchlist right? | Of areas on the top-10% watchlist, **38.7%** moved into Phase 3+ within 3 months (**3.4× chance**) and **36.2%** within 6 months (**3.0×**). |
-| Does it work in a country it has never seen? | **Mostly.** With each country held out of training, PR-AUC drops from .35 to .29 and watchlist precision from 39% to 32%, still 2.6× the base rate ([notebook 13](notebooks/13_country_holdout.py)). |
+| Does the model beat "no change" on every area? | **No.** Persistence wins on all rows (accuracy .865 vs .836 at 3 months): most areas stay in the phase they are in. The useful question is *onset*. |
+| Can it rank where onsets will happen? | Onset PR-AUC **0.35** at 3 months and **0.33** at 6 months, about **3× the base rate** (0.11–0.12). Adding vegetation (NDVI) or the extra conflict and displacement signals below moves it by less than .01 (.345 to .350 at 3 months): honest null results. |
+| How often is the watchlist right? | Of areas on the top-10% watchlist, **38.2%** moved into Phase 3+ within 3 months (**3.4× chance**) and **36.5%** within 6 months (**3.0×**). |
+| Does it work in a country it has never seen? | **Mostly.** With each country held out of training, PR-AUC drops from .35 to .29 and watchlist precision from 38% to 32%, still 2.5× the base rate ([notebook 13](notebooks/13_country_holdout.py)). |
 
 ### Fair head-to-head with FEWS NET ([notebook 12](notebooks/12_fair_backtest.py))
 
@@ -26,15 +26,15 @@ Same rows, same 3-month horizon, and each month the model may flag only as many 
 | Scored against | Who | Precision | Recall | False alarms per hit |
 |---|---|---|---|---|
 | FEWS NET's own later analyses | FEWS NET projection | **.589** | **.682** | 0.70 |
-| | Model, same budget | .358 | .414 | 1.80 |
-| | difference (model − FEWS NET) | −.29 to −.16 | −.33 to −.20 | |
-| | Both lists together (2× budget) | .428 | .774 | 1.33 |
-| Independent IPC analyses (2021+, 1,125 shared rows, 103 onsets) | FEWS NET projection | .299 | .388 | 2.35 |
-| | Model, same budget | .269 | .350 | 2.72 |
-| | difference (model − FEWS NET) | −.09 to +.05 | −.12 to +.06 | |
+| | Model, same budget | .341 | .395 | 1.93 |
+| | difference (model − FEWS NET) | −.30 to −.18 | −.35 to −.22 | |
+| | Both lists together (2× budget) | .427 | .774 | 1.34 |
+| Independent IPC analyses (2021+, 1,233 shared rows, 103 onsets) | FEWS NET projection | .290 | .388 | 2.45 |
+| | Model, same budget | .290 | .388 | 2.45 |
+| | difference (model − FEWS NET) | −.05 to +.06 | −.06 to +.08 | |
 
-- **On equal terms FEWS NET is clearly better** when graded on its own analyses, and the gap widened as the model went from four countries to 23 (precision .42 → .36). Reading both lists catches 77% of onsets instead of 68%, for twice the flags.
-- **Against independent IPC analyses the two are level:** .27 vs .30 precision on the same rows and budget, and both 95% intervals include zero. With 23 countries the IPC sample is four times larger than before (1,125 rows, 103 onsets), and the tie held. Part of FEWS NET's edge may come from being graded on its own classifications.
+- **On equal terms FEWS NET is clearly better** when graded on its own analyses, and the gap widened as the model went from four countries to 23 (precision .42 → .34). Reading both lists catches 77% of onsets instead of 68%, for twice the flags.
+- **Against independent IPC analyses the two are level:** both catch the same 40 of 103 onsets with the same 138 flags (precision .29), and both 95% intervals include zero. With 23 countries the IPC sample is about four times larger than before (1,233 rows), and the tie held. Part of FEWS NET's edge may come from being graded on its own classifications.
 - **Six months ahead there is nothing to compare with:** FEWS NET had no projection on file reaching *t + 6* in this benchmark. Earlier "model-only" counts (80 of 247 onsets) compared the model's 3–9-month watchlist with FEWS NET's 4-month projections; that is not a like-for-like test and is no longer quoted.
 
 ### Does it work in a country it has never seen? ([notebook 13](notebooks/13_country_holdout.py))
@@ -43,22 +43,22 @@ The 23 countries are split into 5 folds, mixed by region; each fold is left out 
 
 | 3 months ahead (15,658 area-months, 1,768 onsets, base rate .113) | PR-AUC | Watchlist precision |
 |---|---|---|
-| Pooled (every country's past in training) | .348 | .387 |
-| Country held out | .289 | .320 |
-| Whole region held out | .325 | .352 |
+| Pooled (every country's past in training) | .350 | .382 |
+| Country held out | .285 | .319 |
+| Whole region held out | .293 | .321 |
 
-- **Most of the skill transfers.** Not having a country's own history costs about a sixth of the PR-AUC; the held-out model is still 2.6× the base rate. The 6-month results are similar (.330 → .274).
-- **Some countries need their own history:** Nigeria drops from .40 to .13 (base rate .04), Afghanistan from .26 to .21. Others hold up or improve slightly (Sudan .48 → .53, Ethiopia .33 → .35, Guatemala .41 → .44).
-- **Region hold-out scores higher than country hold-out**, which is surprising. Each region fold trains six separate models, so the pooled number is not strictly comparable; read both as "most skill transfers", not as a ranking.
+- **Most of the skill transfers.** Not having a country's own history costs about a sixth of the PR-AUC; the held-out model is still 2.5× the base rate. The 6-month results are similar (.333 → .269).
+- **Some countries need their own history:** Nigeria drops from .34 to .15 (base rate .04), Afghanistan from .22 to .18. Others hold up or improve slightly (Sudan .44 → .49, Ethiopia .31 → .31, Guatemala .42 → .46).
+- **Region hold-out scores about the same as country hold-out** (.293 vs .285). Each region fold trains six separate models, so the two are not strictly comparable; read both as "most skill transfers", not as a ranking.
 
 ### What the conflict and displacement features added (four-country stage)
 
 - **Name matching:** FEWS NET names were already fully matched. HDX HAPI files all former-SNNPR zones under one region code; the pipeline now re-assigns them to Central, South, South West Ethiopia and Sidama by zone name. It also revealed that **HAPI's ACLED series has zero events for every former-SNNPR zone, 2015–2026**, a source gap that only ACLED's own API could fill.
-- **New signals:** IOM DTM displacement (via HAPI), violence against civilians, fatality escalation. **No gain:** PR-AUC .388 → .389 at 3 months and .383 → .365 at 6 months; the Tigray, Afar and Amhara onsets of 2020–22 were still missed (1 of 6 and 2 of 8 watchlisted, unchanged). The registered models remain base + NDVI.
+- **New signals:** IOM DTM displacement (via HAPI), violence against civilians, fatality escalation. **No gain:** PR-AUC .388 → .389 at 3 months and .383 → .365 at 6 months; the Tigray, Afar and Amhara onsets of 2020–22 were still missed (1 of 6 and 2 of 8 watchlisted, unchanged). With 23 countries the expanded features edge ahead at 3 months (.350 vs .345 for base + NDVI), so the registered 3-month model now uses them; the 6-month model stays base + NDVI. Both choices are within noise.
 
 ### Case studies
 
-- **Kenya 2021 drought:** with four countries, the arid counties (Turkana, Mandera, Marsabit, Wajir, Garissa) were all on the watchlist 6–9 months ahead. With 23 countries competing for the same top-10% list, **Mandera** was still watchlisted 4–9 months ahead of each of its onsets, but **Turkana dropped off** the list. A single global watchlist is harsher on countries whose risk is moderate by Sahel or Afghan standards.
+- **Kenya 2021 drought:** with four countries, the arid counties (Turkana, Mandera, Marsabit, Wajir, Garissa) were all on the watchlist 6–9 months ahead. With 23 countries competing for the same top-10% list, **Mandera** was still watchlisted 6–9 months ahead of three of its four 2021–22 onsets, but **Turkana dropped off** the list. A single global watchlist is harsher on countries whose risk is moderate by Sahel or Afghan standards.
 - **Ethiopia 2021–22:** the conflict-driven onsets in Tigray, Afar and Amhara were **missed**. Rainfall, vegetation and lagged conflict counts do not see a war's sudden shocks to access and markets.
 
 ![Track record: fair head-to-head with FEWS NET (same rows, same alert budget, 3 months ahead), the gap with 95% intervals, who caught each onset, watchlist hit rate](docs/dashboard_track_record.png)
@@ -70,7 +70,7 @@ The 23 countries are split into 5 folds, mixed by region; each fold is left out 
 - **Admin-1 only:** one label per region hides district-level crises; Phase 3+ means at least 20% of FEWS NET units in the region.
 - **Labels are FEWS NET's own analyses:** the model learns to anticipate FEWS NET, not ground truth.
 - **Conflict and access shocks** are poorly captured (see Ethiopia); adding displacement and conflict-escalation features did not change that, and HAPI's ACLED series is empty for the former SNNPR zones.
-- **Burkina Faso:** its 2025 reform replaced 13 regions with 17, and FEWS NET still uses the old ones, so old regions are mapped to the new region holding their old capital (approximate). The model watchlisted **none** of Burkina Faso's 17 onsets.
+- **Burkina Faso:** its 2025 reform replaced 13 regions with 17, and FEWS NET still uses the old ones, so old regions are mapped to the new region holding their old capital (approximate). After the HDX and HAPI files were mapped from the old codes, the model watchlisted 3 of Burkina Faso's 17 onsets (it had none before). The four regions carved out in 2025 (Sirba, Soum, Tapoa, Sourou) and Mali's ten 2023 regions have no rainfall or conflict history of their own; they have 8–12 labelled months each.
 - **Three old FEWS NET regions are left unmatched** because they were later split (Chad's Mayo-Kebbi and B.E.T. in 2011, Mauritania's Nouakchott to 2018).
 - **Snapshots:** the FEWS NET, rainfall and NDVI histories are pulled by `notebooks/02b_snapshot_sources` (`src/*_snapshot.py`), only for files not already in the Volume.
 

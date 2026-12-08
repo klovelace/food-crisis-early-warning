@@ -98,7 +98,7 @@ FAIR_NOTE = [
     "Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair "
     "6-month comparison.\n\n",
     "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses "
-    "(2021 onward, 1,125 area-months) the two are level. With a country left out of training the model keeps most of "
+    "(2021 onward, 1,233 area-months) the two are level. With a country left out of training the model keeps most of "
     "its skill (PR-AUC .35 to .29). Its value is as a second opinion, not a replacement.",
 ]
 

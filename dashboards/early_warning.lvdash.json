@@ -599,7 +599,7 @@
             "multilineTextboxSpec": {
               "lines": [
                 "**A fair test against FEWS NET, 3 months ahead.** Both sides are scored on the same areas and months (only where FEWS NET had a projection on file), and each month the model may flag only as many areas as FEWS NET flagged. Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair 6-month comparison.\n\n",
-                "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses (2021 onward, 1,125 area-months) the two are level. With a country left out of training the model keeps most of its skill (PR-AUC .35 to .29). Its value is as a second opinion, not a replacement."
+                "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses (2021 onward, 1,233 area-months) the two are level. With a country left out of training the model keeps most of its skill (PR-AUC .35 to .29). Its value is as a second opinion, not a replacement."
               ]
             }
           },
