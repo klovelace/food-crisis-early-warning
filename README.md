@@ -46,6 +46,21 @@ The FEWS NET data carries no publication dates: `reporting_date` equals the anal
 - **Recall is uneven:** one global top-10% list catches 91% of Haiti's onset area-months and 77% of Zimbabwe's. It catches only 10% of Ethiopia's, 9% of Madagascar's, 7% of Nigeria's and 3% of Chad's. Countries with many areas and moderate risk rarely make a list that Somalia, Sudan and Afghanistan fill first.
 - Burundi and Uganda had no onsets in the test years, and South Sudan only five (all its rows were onsets), so they are not scored.
 
+### One global watchlist or a share per country? ([notebook 15](notebooks/15_watchlist_allocation.py))
+
+Same model and predictions (every input 1 month late) and the same number of flags each month (1,536 over the 3-month test). Only the way the flags are shared between countries changes. The rules are fixed in advance in `src/watchlist.py`; nothing is tuned.
+
+| Rule (3 months ahead) | Precision | Recall | Distinct onsets caught (of 651) | Countries with recall under 10% |
+|---|---|---|---|---|
+| **Global top 10%** (current) | **.353** | **.307** | 286 | 4 of 19 |
+| Half by country size, half global | .337 | .293 | **292** | **1** |
+| Shared by expected onsets | .269 | .234 | 238 | 1 |
+| Shared by country size | .232 | .201 | 204 | 5 |
+
+- **Sharing strictly by country costs a lot.** Precision falls by .08–.12, and both 95% intervals exclude zero. Inside a low-risk country, the next-ranked area is usually a weak bet.
+- **Half and half is close to free, and evens out the list.** Precision and recall each drop by about .015, with intervals −.04 to +.01, so the drop is not detectable. It catches slightly more distinct onsets (292 vs 286). Recall rises in the countries the global list ignored: Nigeria .03 → .33, Madagascar .07 → .29, Chad .02 → .12, Ethiopia .15 → .24, Cameroon .19 → .32. It falls where the global list was strongest: Afghanistan .43 → .27, Somalia .50 → .37, Zimbabwe .68 → .59. The 6-month results are the same pattern (.359 → .350 precision; 292 → 298 onsets).
+- **What this means:** the choice is about coverage, not skill. A single global list suits one agency triaging worst cases. A half-and-half list suits users who need a watchlist in every country, at almost no cost in hits. Malawi's onsets are missed under every rule.
+
 ### Fair head-to-head with FEWS NET ([notebook 12](notebooks/12_fair_backtest.py))
 
 Same rows, same 3-month horizon, and each month the model may flag only as many areas as FEWS NET flagged (959 flags over 36 issue months, 7,949 onset-eligible rows, 828 onsets). 95% intervals from a block bootstrap over issue months.
@@ -182,6 +197,7 @@ notebooks/11_create_job.py    monthly refresh Job as code (6 serverless tasks, 2
 notebooks/12_fair_backtest.py  fair head-to-head vs FEWS NET, independent IPC check (with coverage), expansion ablation
 notebooks/13_country_holdout.py  country and region hold-out
 notebooks/14_evaluation_checks.py  publication-lag test, per-country skill, watchlist recall, onset episodes
+notebooks/15_watchlist_allocation.py  global vs per-country watchlist shares at equal budget (src/watchlist.py)
 data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
 data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
