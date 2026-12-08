@@ -87,8 +87,8 @@ def table(name, ds, cols, title, pos, **kw):
 
 ABOUT = [
     "**Watchlist** = the 10% of areas not yet in IPC Phase 3+ with the highest model risk of being in Phase 3+ "
-    "at FEWS NET's analysis about 3 or 6 months out. In the 2019–2025 backtest across 23 countries, nearly 4 in 10 "
-    "watchlisted areas really moved into Phase 3+ (about 3× chance). ",
+    "at FEWS NET's analysis about 3 or 6 months out. In the 2019–2025 backtest across 23 countries, about 35% of "
+    "watchlisted areas really moved into Phase 3+ (3× chance), even with every input treated as a month late. ",
     "Open data only (CHIRPS rainfall, MODIS NDVI, ACLED conflict, WFP prices). "
     "It complements FEWS NET and does not replace it.",
 ]
@@ -98,8 +98,9 @@ FAIR_NOTE = [
     "Forecasts issued 2019–2025, out of sample. FEWS NET's projections do not reach 6 months, so there is no fair "
     "6-month comparison.\n\n",
     "Against FEWS NET's own later analyses FEWS NET is clearly more accurate. Against independent IPC analyses "
-    "(2021 onward, 1,233 area-months) the two are level. With a country left out of training the model keeps most of "
-    "its skill (PR-AUC .35 to .29). Its value is as a second opinion, not a replacement.",
+    "(2021 onward, 1,233 area-months, a small sample) there is no detectable difference. With a country left out of "
+    "training the model keeps most of its skill (average precision .35 to .29). Its value is as a second look at "
+    "areas FEWS NET has not flagged, not a replacement.",
 ]
 
 page1 = [
