@@ -78,20 +78,22 @@ def add_climate_features(df: pd.DataFrame, oni: pd.DataFrame, region: dict[str, 
     return out
 
 
-def make_model(kind: str, numeric: list[str]) -> Pipeline:
+def make_model(kind: str, numeric: list[str], categorical: list[str] | None = None) -> Pipeline:
+    """categorical: one-hot columns (default CATEGORICAL, the country code); [] gives a model with no country identity."""
+    cat = CATEGORICAL if categorical is None else categorical
     if kind == "logreg":
         pre = ColumnTransformer([
             ("num", Pipeline([("imp", SimpleImputer(strategy="median", add_indicator=True,
                                                     keep_empty_features=True)),
                               ("sc", StandardScaler())]), numeric),
-            ("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL),
+            ("cat", OneHotEncoder(handle_unknown="ignore"), cat),
         ])
         return Pipeline([("pre", pre), ("clf", LogisticRegression(max_iter=3000, C=0.3, class_weight="balanced"))])
     if kind == "hgb":
         # deliberately shallow: ~900 onset examples, so strong regularization beats flexibility
         pre = ColumnTransformer([
             ("num", "passthrough", numeric),
-            ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CATEGORICAL),
+            ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), cat),
         ])
         clf = HistGradientBoostingClassifier(learning_rate=0.04, max_iter=250, max_depth=3, max_leaf_nodes=8,
                                              min_samples_leaf=60, l2_regularization=3.0, class_weight="balanced",
@@ -144,7 +146,8 @@ def recall_at_precision(y, prob, target: float) -> float:
 
 
 def backtest_onset(df: pd.DataFrame, kind: str, h: int, numeric: list[str], test_years: list[int],
-                   precision_target: float, holdout: list[str] | None = None) -> pd.DataFrame:
+                   precision_target: float, holdout: list[str] | None = None,
+                   categorical: list[str] | None = None) -> pd.DataFrame:
     """Onset model: trained and evaluated on areas NOT in Phase 3+ at issue time.
 
     Returns out-of-sample predictions with three val-chosen thresholds per fold:
@@ -155,7 +158,8 @@ def backtest_onset(df: pd.DataFrame, kind: str, h: int, numeric: list[str], test
     """
     y_col, lm_col = f"y_{h}m", f"label_month_{h}m"
     lab = df[df[y_col].notna() & (df.cur_phase3plus == 0)]
-    X = numeric + CATEGORICAL
+    cat = CATEGORICAL if categorical is None else categorical
+    X = numeric + cat
     folds = []
     for yr in test_years:
         start = pd.Timestamp(f"{yr}-01-01")
@@ -167,14 +171,14 @@ def backtest_onset(df: pd.DataFrame, kind: str, h: int, numeric: list[str], test
             continue
         cut = train.month.max() - pd.DateOffset(months=12)
         fit_part, val = train[train.month <= cut], train[train.month > cut]
-        m = make_model(kind, numeric).fit(fit_part[X], fit_part[y_col].astype(int))
+        m = make_model(kind, numeric, cat).fit(fit_part[X], fit_part[y_col].astype(int))
         yv = val[y_col].astype(int).to_numpy()
         pv = m.predict_proba(val[X])[:, 1]
         two = len(np.unique(yv)) == 2
         t_f1 = thr_max_f1(yv, pv) if two else 0.5
         t_acc = thr_max_accuracy(yv, pv) if two else 0.5
         t_prec = thr_for_precision(yv, pv, precision_target) if two else 0.5
-        m = make_model(kind, numeric).fit(train[X], train[y_col].astype(int))
+        m = make_model(kind, numeric, cat).fit(train[X], train[y_col].astype(int))
         p = m.predict_proba(test[X])[:, 1]
         o = test[["location_code", "admin1_code", "admin1_name", "month", y_col, lm_col]].rename(
             columns={y_col: "y", lm_col: "label_month"}).copy()
