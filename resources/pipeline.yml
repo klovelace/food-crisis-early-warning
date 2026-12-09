@@ -1,0 +1,20 @@
+# Lakeflow declarative pipeline: bronze -> silver (cleaning, name matching, data-quality rules) -> gold (features,
+# labels, FEWS NET benchmark). Serverless, triggered by the monthly Job.
+resources:
+  pipelines:
+    silver_early_warning:
+      name: silver_early_warning
+      catalog: ${var.catalog}
+      schema: silver
+      serverless: true
+      photon: true
+      channel: CURRENT
+      continuous: false
+      development: false
+      configuration:
+        catalog: ${var.catalog}
+      libraries:
+        - notebook:
+            path: ../pipelines/silver_pipeline.py
+        - notebook:
+            path: ../pipelines/gold_pipeline.py

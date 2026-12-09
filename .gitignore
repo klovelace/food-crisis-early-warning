@@ -5,3 +5,4 @@ __pycache__/
 .databricks/
 NOTES-private.md
 review-prompt.md
+.pytest_cache/

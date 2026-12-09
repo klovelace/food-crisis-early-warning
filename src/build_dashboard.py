@@ -1,8 +1,10 @@
 """Write dashboards/early_warning.lvdash.json: the AI/BI dashboard as code (layout in docs/DASHBOARD.md).
 
-python src/build_dashboard.py   -> regenerates the JSON; deploy with notebooks/10_deploy_dashboard
+python src/build_dashboard.py           -> regenerates the JSON; deploy with `databricks bundle deploy`
+python src/build_dashboard.py --check   -> exits 1 if the committed JSON is stale (run in CI)
 """
 import json
+import sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "dashboards" / "early_warning.lvdash.json"
@@ -205,6 +207,13 @@ dash = {
     "uiSettings": {"theme": {"widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"}, "applyModeEnabled": False},
 }
 
-OUT.parent.mkdir(exist_ok=True)
-OUT.write_text(json.dumps(dash, indent=2, ensure_ascii=False), encoding="utf-8")
-print(f"wrote {OUT} ({OUT.stat().st_size:,} bytes)")
+TEXT = json.dumps(dash, indent=2, ensure_ascii=False)
+
+if __name__ == "__main__":
+    if "--check" in sys.argv:   # CI: fail if the committed JSON is out of date with this script
+        same = OUT.exists() and OUT.read_text(encoding="utf-8") == TEXT
+        print("dashboard JSON is up to date" if same else f"{OUT} is stale: run python src/build_dashboard.py")
+        sys.exit(0 if same else 1)
+    OUT.parent.mkdir(exist_ok=True)
+    OUT.write_text(TEXT, encoding="utf-8")
+    print(f"wrote {OUT} ({OUT.stat().st_size:,} bytes)")

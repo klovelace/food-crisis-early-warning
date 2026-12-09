@@ -203,9 +203,11 @@ flowchart LR
 | Lakeflow declarative pipeline with expectations | `pipelines/silver_pipeline.py`, `pipelines/gold_pipeline.py` |
 | MLflow tracking, Unity Catalog models | `06_models`, `07_onset_models` |
 | Fair head-to-head backtest (matched budget, bootstrap, IPC labels) | `12_fair_backtest` |
-| AI/BI dashboard, as code | `src/build_dashboard.py`, `10_deploy_dashboard` |
+| AI/BI dashboard, as code | `src/build_dashboard.py`, `resources/dashboard.yml` |
 | Genie space with trusted SQL | `docs/DASHBOARD.md` section 2 |
-| Jobs (serverless, scheduled), as code | `11_create_job` |
+| Jobs (serverless, scheduled, conditional task), as code | `resources/monthly_job.yml` |
+| Asset Bundles: Job, pipeline and dashboard deployed with one command | `databricks.yml`, `resources/`, [docs/DEPLOY.md](docs/DEPLOY.md) |
+| CI: unit and leakage tests, bundle validation (GitHub Actions) | `.github/workflows/ci.yml`, `tests/` |
 
 <p>
 <img src="docs/genie_answer.png" alt="Genie answering: model-only onsets by country" width="49%">
@@ -239,8 +241,8 @@ notebooks/06_models.py        rolling-origin backtest (2019-2025), logreg + grad
 notebooks/07_onset_models.py  onset models, NDVI test, hybrid forecast, Unity Catalog registration, risk scores
 notebooks/08_backtest_case_studies.py  watchlist skill, lead time per onset vs FEWS NET, case studies
 notebooks/09_dashboard_views.py  documented gold.dash_* views for the AI/BI dashboard and Genie
-notebooks/10_deploy_dashboard.py push dashboards/early_warning.lvdash.json to the workspace and publish
-notebooks/11_create_job.py    monthly refresh Job as code (6 serverless tasks, 25th of each month)
+notebooks/10_deploy_dashboard.py push the dashboard JSON with the SDK (superseded by the bundle)
+notebooks/11_create_job.py    monthly Job with the SDK (superseded by the bundle)
 notebooks/12_fair_backtest.py  fair head-to-head vs FEWS NET, independent IPC check (with coverage), expansion ablation
 notebooks/13_country_holdout.py  country and region hold-out
 notebooks/14_evaluation_checks.py  publication-lag test, per-country skill, watchlist recall, onset episodes
@@ -251,6 +253,9 @@ notebooks/18_no_country_identity.py  onset model with vs without the country cod
 data/admin1_centroids.csv     admin-1 centroids from OCHA COD boundaries (point-map fallback)
 data/admin1_boundaries.csv    admin-1 polygons (WKT, ~1 km simplified) from OCHA COD boundaries (choropleth map)
 docs/DASHBOARD.md             dashboard layout, Genie space instructions, monthly Job
+databricks.yml, resources/    Asset Bundle: monthly Job, Lakeflow pipeline, dashboard (docs/DEPLOY.md)
+tests/                        pytest: src/ modules on synthetic data, leakage tests, dashboard JSON up to date
+.github/workflows/ci.yml      CI: tests on every push; bundle validate (and manual deploy) with workspace secrets
 landing/                      local raw files (git-ignored)
 ```
 
@@ -324,8 +329,7 @@ It writes `gold.backtest_events` for the dashboard.
 ### Day 9: dashboard, Genie, Job
 
 Run `notebooks/09_dashboard_views`, then:
-- `notebooks/10_deploy_dashboard` deploys the 2-page AI/BI dashboard from `dashboards/early_warning.lvdash.json` ("Outlook now" and "Track record");
-- `notebooks/11_create_job` creates the monthly `early_warning_monthly` Job (pass the pipeline ID from its URL);
+- `databricks bundle deploy` creates or updates the 2-page AI/BI dashboard ("Outlook now" and "Track record"), the pipeline and the monthly `early_warning_monthly` Job; see [docs/DEPLOY.md](docs/DEPLOY.md) (notebooks 10 and 11 do the same with the SDK);
 - the Genie space is set up by hand: tables, instructions and six trusted SQL queries are in [docs/DASHBOARD.md](docs/DASHBOARD.md).
 
 ## Data and attribution

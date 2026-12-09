@@ -1,0 +1,35 @@
+# Databricks Asset Bundle: the monthly Job, the Lakeflow pipeline and the AI/BI dashboard as code.
+#   databricks bundle validate          # check the configuration
+#   databricks bundle deploy            # create or update everything in the workspace
+#   databricks bundle run monthly_refresh
+# See docs/DEPLOY.md for first-time setup (sign-in, and binding the resources that already exist).
+bundle:
+  name: food_crisis_early_warning
+
+include:
+  - resources/*.yml
+
+sync:
+  # everything tracked by Git is uploaded (notebooks, src/, data/*.csv, the dashboard JSON); skip local-only files
+  exclude:
+    - landing/**
+    - "**/__pycache__/**"
+    - NOTES-private.md
+    - review-prompt.md
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds the bronze, silver and gold schemas
+    default: early_warning
+  warehouse_id:
+    description: SQL warehouse the dashboard runs on
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  prod:
+    mode: production
+    default: true
+    workspace:
+      # set DATABRICKS_HOST (or a profile in ~/.databrickscfg); never commit a token
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

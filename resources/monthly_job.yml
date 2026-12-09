@@ -1,0 +1,68 @@
+# Monthly refresh on serverless compute, 06:00 UTC on the 25th (CHIRPS rainfall and MODIS NDVI for the month are
+# out by then). Each task waits for the one before; the run stops if a leakage test in 05_gold_checks fails.
+# The HAPI app identifier is a job parameter left blank here: give it at run time, never commit it.
+resources:
+  jobs:
+    monthly_refresh:
+      name: early_warning_monthly
+      max_concurrent_runs: 1
+      tags:
+        project: food-crisis-early-warning
+      schedule:
+        quartz_cron_expression: "0 0 6 25 * ?"
+        timezone_id: UTC
+        pause_status: UNPAUSED
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: hapi_app_id
+          default: ""
+      tasks:
+        - task_key: has_hapi_app_id
+          condition_task:
+            op: NOT_EQUAL
+            left: "{{job.parameters.hapi_app_id}}"
+            right: ""
+
+        - task_key: ingest_hapi
+          depends_on:
+            - task_key: has_hapi_app_id
+              outcome: "true"
+          notebook_task:
+            notebook_path: ../notebooks/02_ingest_hapi.py
+            base_parameters:
+              hapi_app_id: "{{job.parameters.hapi_app_id}}"
+
+        - task_key: bronze
+          depends_on:
+            - task_key: ingest_hapi
+          run_if: NONE_FAILED   # runs whether or not ingest_hapi was skipped
+          notebook_task:
+            notebook_path: ../notebooks/03_bronze_autoloader.py
+
+        - task_key: silver_gold
+          depends_on:
+            - task_key: bronze
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.silver_early_warning.id}
+
+        - task_key: gold_checks
+          depends_on:
+            - task_key: silver_gold
+          notebook_task:
+            notebook_path: ../notebooks/05_gold_checks.py
+
+        - task_key: score
+          depends_on:
+            - task_key: gold_checks
+          notebook_task:
+            notebook_path: ../notebooks/07_onset_models.py
+
+        - task_key: views
+          depends_on:
+            - task_key: score
+          notebook_task:
+            notebook_path: ../notebooks/09_dashboard_views.py

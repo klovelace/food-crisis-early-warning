@@ -1,0 +1,6 @@
+# Local tests and CI (the notebooks themselves run on Databricks serverless, which ships these libraries)
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.5
+scipy>=1.12
+pytest>=8
