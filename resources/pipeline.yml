@@ -10,7 +10,6 @@ resources:
       photon: true
       channel: CURRENT
       continuous: false
-      development: false
       configuration:
         catalog: ${var.catalog}
       libraries:

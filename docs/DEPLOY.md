@@ -39,6 +39,11 @@ databricks bundle deploy
 ```
 
 The IDs are in each resource's URL. Skip this in a fresh workspace: `deploy` creates everything.
+
+The Job and pipeline keep their IDs. The dashboard does not: the bundle keeps it in its own folder
+(`.bundle/food_crisis_early_warning/prod/resources`), so the first deploy moves the old dashboard to the trash and
+publishes a new one with a new ID and URL. Update any bookmarks or links to the dashboard after that first deploy.
+Uploads follow `.gitignore`, so local-only files (`landing/`, private notes) are never sent to the workspace.
 After binding, notebooks 10 and 11 are no longer needed; running them would overwrite the bundle's settings until
 the next deploy.
 

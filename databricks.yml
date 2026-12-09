@@ -9,14 +9,6 @@ bundle:
 include:
   - resources/*.yml
 
-sync:
-  # everything tracked by Git is uploaded (notebooks, src/, data/*.csv, the dashboard JSON); skip local-only files
-  exclude:
-    - landing/**
-    - "**/__pycache__/**"
-    - NOTES-private.md
-    - review-prompt.md
-
 variables:
   catalog:
     description: Unity Catalog catalog that holds the bronze, silver and gold schemas
